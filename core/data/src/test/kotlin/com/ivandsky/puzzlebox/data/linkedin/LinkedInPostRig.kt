@@ -53,6 +53,7 @@ internal class LinkedInPostRig(
     private val root: File,
     cookies: LinkedInSessionCookies = FakeLinkedInSessionCookies(null),
     callLimit: Int = 100,
+    budgetNow: () -> Long = { NOW },
 ) {
     val game: GameId = ReplayFixtures.GAME
     val today: LocalDate = LocalDate.of(2026, 11, 5)
@@ -65,7 +66,7 @@ internal class LinkedInPostRig(
         setLinkedInGamePath(game, "games/fixture/")
         setCached(game, today, TestGames.puzzle(game, tag = 12))
     }
-    val budget = LinkedInCallBudget({ NOW }, limit = callLimit)
+    val budget = LinkedInCallBudget(budgetNow, limit = callLimit)
     var registry = GameRegistry(listOf(TestGames.encoderPlugin()))
 
     private val storeLock = LinkedInStoreLock()

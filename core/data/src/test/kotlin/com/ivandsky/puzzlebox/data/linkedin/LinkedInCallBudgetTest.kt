@@ -91,6 +91,20 @@ class LinkedInCallBudgetTest {
         assertFalse("only the three calls made at the start have aged out", budget.tryAcquire())
     }
 
+    @Test
+    fun `a call the player asked for is taken at once when the window is full`() {
+        val budget = LinkedInCallBudget(nowMs = { now })
+        acquire(budget, times = 6)
+        now = t0 + 10_000
+
+        budget.takeNow()
+
+        assertFalse(budget.tryAcquire())
+        now = t0 + 60_000
+        assertEquals("the six background calls aged out, the player's call holds its slot", List(5) { true }, acquire(budget, times = 5))
+        assertFalse(budget.tryAcquire())
+    }
+
     /** A budget whose clock is the test scheduler's, so [LinkedInCallBudget.acquire] waits in virtual time. */
     private fun TestScope.virtualBudget(limit: Int = 6) = LinkedInCallBudget({ t0 + testScheduler.currentTime }, limit = limit)
 

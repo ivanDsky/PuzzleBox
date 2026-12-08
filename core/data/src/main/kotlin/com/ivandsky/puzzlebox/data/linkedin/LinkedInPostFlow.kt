@@ -34,8 +34,8 @@ import kotlinx.coroutines.flow.updateAndGet
 
 /**
  * The post door over the link file and the LinkedIn ports. A submit asks LinkedIn for the player's own result,
- * reads the game page, and only then sends, taking a call slot and asking [LinkedInPostEligibility] again before
- * each of the three requests.
+ * reads the game page, and only then sends, counting each of the three requests in the call budget without waiting
+ * for it and asking [LinkedInPostEligibility] again before each.
  *
  * A post runs in [scope], the app's, and not in its caller: the request may already be on the wire when the
  * screen that asked is left, and its outcome must still be recorded.
@@ -120,7 +120,7 @@ internal class LinkedInPostFlow(
         val fresh = scope.async(start = CoroutineStart.LAZY) {
             var outcome: LinkedInPostState? = null
             try {
-                post(key).also {
+                LinkedInPostTiming(key.game).post { post(key, it) }.also {
                     outcome = it
                     scope.readBoardAfterPost(boardAfterPost, it, key.game, key.day, key.profileId)
                 }
@@ -135,16 +135,16 @@ internal class LinkedInPostFlow(
         return slot.post
     }
 
-    private suspend fun post(key: DayKey): LinkedInPostState {
+    private suspend fun post(key: DayKey, timing: LinkedInPostTiming): LinkedInPostState {
         val checked = open(key) { return it }
-        when (val own = source.ownResult(key.profileId, checked.gameTypeId, checked.puzzleNumber)) {
+        when (val own = timing.call("own result") { source.ownResult(key.profileId, checked.gameTypeId, checked.puzzleNumber) }) {
             is LinkedInRead.Ok -> (own.value as? LinkedInOwnResult.Solved)?.let { held ->
                 return whileLinked(key) { alreadyThere(key, posted = landed(key, checked, held)) }
             }
             else -> return unread(key, own)
         }
         val asked = open(key) { return it }
-        val page = when (val read = poster.gamePage(asked)) {
+        val page = when (val read = timing.call("game page") { poster.gamePage(asked) }) {
             is LinkedInRead.Ok -> read.value
             else -> return unread(key, read)
         }
@@ -159,7 +159,7 @@ internal class LinkedInPostFlow(
         val post = open(key) { return it }
         // Under the lock a disconnect holds for its whole wipe: a post that got here mid-wipe waits, then finds no link to mark.
         if (!storeLock.withLock { log.markSending(key) }) return LinkedInPostState.Hidden
-        val sent = poster.send(post, page)
+        val sent = timing.call("send") { poster.send(post, page) }
         return whileLinked(key) { answered(key, sent) }
     }
 
@@ -188,11 +188,11 @@ internal class LinkedInPostFlow(
         storeLock.withLock { if (link.state.first().profileId == key.profileId) store() else LinkedInPostState.Hidden }
 
     /**
-     * Takes a call slot, then asks the rule again, since the wait for a slot or the request before it may have
-     * outlived the consent, the link or the day. Leaves through [blocked] unless [key]'s profile may still post.
+     * Records the call in the budget without waiting, since the player asked for it, then asks the rule again, since the
+     * request before it may have outlived the consent, the link or the day. Leaves through [blocked] unless [key]'s profile may still post.
      */
     private suspend inline fun open(key: DayKey, blocked: (LinkedInPostState) -> Nothing): LinkedInPost {
-        budget.acquire()
+        budget.takeNow()
         return when (val verdict = verdict(key.game, key.day)) {
             is Verdict.Blocked -> blocked(verdict.state)
             is Verdict.Open -> if (verdict.profileId == key.profileId) verdict.post else blocked(LinkedInPostState.Hidden)

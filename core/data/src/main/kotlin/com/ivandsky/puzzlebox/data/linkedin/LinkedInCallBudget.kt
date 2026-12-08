@@ -3,8 +3,8 @@ package com.ivandsky.puzzlebox.data.linkedin
 import kotlinx.coroutines.delay
 
 /**
- * At most [limit] calls per rolling [windowMs]. One instance is shared by every game, so the cap
- * holds for the whole app however many day views ask at once.
+ * At most [limit] background calls per rolling [windowMs]. One instance is shared by every game, so the
+ * cap holds for the whole app however many day views ask at once; a post the player asked for skips it.
  */
 internal class LinkedInCallBudget(private val nowMs: () -> Long, private val limit: Int = 6, private val windowMs: Long = 60_000) {
     /** When each call still inside the window was let through, oldest first. */
@@ -27,6 +27,15 @@ internal class LinkedInCallBudget(private val nowMs: () -> Long, private val lim
             if (waitMs == 0L) return
             delay(waitMs)
         }
+    }
+
+    /**
+     * Records a call made now without waiting, even past [limit]: for a post the player asked for, which
+     * LinkedIn's web client would send at once too. It still counts, so background callers wait behind it.
+     */
+    @Synchronized
+    fun takeNow() {
+        calls.addLast(nowMs())
     }
 
     /** 0 after recording a call, else the milliseconds until the oldest call in the window ages out. */
