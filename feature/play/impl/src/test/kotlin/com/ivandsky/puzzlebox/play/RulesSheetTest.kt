@@ -87,7 +87,7 @@ class RulesSheetTest {
         show("zip")
 
         composeRule.onNodeWithTag("rules.got_it").performScrollTo().performClick()
-        composeRule.waitUntil { dismissed > 0 }
+        composeRule.waitForIdle()
 
         assertEquals(1, dismissed)
         assertEquals(0, replayed)
@@ -98,7 +98,7 @@ class RulesSheetTest {
         show("zip")
 
         composeRule.onNodeWithTag("rules.replay").performScrollTo().performClick()
-        composeRule.waitUntil { replayed > 0 }
+        composeRule.waitForIdle()
 
         assertEquals(1, replayed)
         assertEquals(0, dismissed)
