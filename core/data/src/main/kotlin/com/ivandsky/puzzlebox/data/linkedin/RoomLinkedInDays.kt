@@ -58,15 +58,19 @@ internal class RoomLinkedInDays(
     private val window = LinkedInDayWindow(calendar)
 
     private val daySync = LinkedInDaySync(
-        link, source, completions, daily, window, registry, fetchLog, ghosts, budget, avatars, storeLock, postLog, syncState, clock,
+        link, source, completions, daily, window, registry, fetchLog, ghosts, budget, avatars, storeLock, postLog, syncState, clock = clock,
     )
 
-    override suspend fun sync(game: GameId, day: LocalDate): LinkedInSync {
+    override suspend fun sync(game: GameId, day: LocalDate): LinkedInSync = sync(game, day, userStarted = false)
+
+    override suspend fun refresh(game: GameId, day: LocalDate): LinkedInSync = sync(game, day, userStarted = true)
+
+    private suspend fun sync(game: GameId, day: LocalDate, userStarted: Boolean): LinkedInSync {
         // Read once: the profile that keys the claim is the one the sync then asks as.
         val linked = link.state.first()
         if (linked !is LinkState.Connected) return daySync.unlinked(linked)
         val profileId = linked.profileId
-        return syncState.shared(DayKey(profileId, game, day)) { daySync.sync(game, day, profileId) }
+        return syncState.shared(DayKey(profileId, game, day), hurry = userStarted) { daySync.sync(game, day, profileId, userStarted) }
     }
 
     override suspend fun read(game: GameId, day: LocalDate, profileId: String): LinkedInBoardAfterPost.Result =

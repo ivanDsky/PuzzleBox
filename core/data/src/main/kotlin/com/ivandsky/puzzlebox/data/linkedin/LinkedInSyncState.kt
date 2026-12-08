@@ -30,6 +30,12 @@ internal class LinkedInSyncState {
 
     private val results = MutableStateFlow<Map<DayKey, LinkedInSync>>(emptyMap())
 
+    /** The days whose running sync a pull joined: their calls go out now instead of waiting for a slot. */
+    private val hurried = MutableStateFlow<Set<DayKey>>(emptySet())
+
+    /** Whether a pull joined [key]'s running sync, so that sync sends its calls without waiting for the budget. */
+    fun hurried(key: DayKey): Flow<Boolean> = hurried.map { key in it }.distinctUntilChanged()
+
     fun inFlight(key: DayKey): Flow<Boolean> = claims.map { key in it }.distinctUntilChanged()
 
     /** How the last sync of [key] in this process ended, or null before the first. */
@@ -47,13 +53,15 @@ internal class LinkedInSyncState {
 
     /**
      * Runs [sync] unless one is already running for [key]; then waits for that one's result instead, so
-     * a day viewed from two places at once is asked of LinkedIn once.
+     * a day viewed from two places at once is asked of LinkedIn once. A [hurry]ing caller, a pull, marks the running
+     * sync [hurried], so the player does not wait out a slot the sync it joined was waiting for.
      */
-    suspend fun shared(key: DayKey, sync: suspend () -> LinkedInSync): LinkedInSync {
+    suspend fun shared(key: DayKey, hurry: Boolean = false, sync: suspend () -> LinkedInSync): LinkedInSync {
         while (true) {
             val mine = CompletableDeferred<LinkedInSync>()
             val running = claims.updateAndGet { if (key in it) it else it + (key to mine) }.getValue(key)
             if (running === mine) return owned(key, mine, sync)
+            if (hurry) hurried.update { it + key }
             try {
                 return running.await()
             } catch (e: CancellationException) {
@@ -72,6 +80,7 @@ internal class LinkedInSyncState {
     fun clear() {
         claims.value = emptyMap()
         results.value = emptyMap()
+        hurried.value = emptySet()
     }
 
     private suspend fun owned(
@@ -103,6 +112,7 @@ internal class LinkedInSyncState {
      * this owner's: a [clear] and a newer claim may have replaced it.
      */
     private fun release(key: DayKey, mine: CompletableDeferred<LinkedInSync>) {
+        if (claims.value[key] === mine) hurried.update { it - key }
         claims.update { if (it[key] === mine) it - key else it }
     }
 }

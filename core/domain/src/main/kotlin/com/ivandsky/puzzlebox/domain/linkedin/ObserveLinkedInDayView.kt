@@ -99,12 +99,22 @@ class ObserveLinkedInDayView(
     fun observedRange(game: GameId, from: LocalDate, to: LocalDate): Flow<Map<LocalDate, LinkedInDayView>> = observe.range(game, from, to)
 
     /**
-     * The user pulled to refresh [target]'s day: one sync now, with no debounce (a pull is deliberate, not scrubbing). It is
-     * the same sync every other caller makes, so the read windows, the call budget and the pause latch hold: a day read
-     * inside its window sends nothing. Returns when the sync ends; cancelling the caller cancels it.
+     * One sync of [target]'s day now, with no debounce, for a screen that needs the day's answer at once (the result
+     * page's Post row). It is the same sync every other caller makes, so the read windows, the call budget and the
+     * pause latch hold: a day read inside its window sends nothing. Returns when the sync ends; cancelling the caller
+     * cancels it.
      */
     suspend fun refresh(target: Target) {
         days.sync(target.game, target.day)
+    }
+
+    /**
+     * The user pulled to refresh [target]'s day: [refresh], but as the player's own read ([LinkedInDays.refresh]), so its
+     * calls do not wait behind the background syncs for a slot of the call budget. The read windows and the pause latch
+     * still hold: a day read inside its window sends nothing.
+     */
+    suspend fun pull(target: Target) {
+        days.refresh(target.game, target.day)
     }
 
     /** The user asked again (Retry): the same day, one more sync. Does nothing unless a collector is on a day. */
