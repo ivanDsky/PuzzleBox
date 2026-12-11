@@ -227,7 +227,7 @@ class LinkedInPostBoardReadTest {
         settleLate(rig)
 
         assertEquals(4, rig.boardReads)
-        BOARD_RETRY_BACKOFF_MS.zip(gaps).forEach { (wait, gap) -> assertTrue("read after $gap ms, due after $wait", gap >= wait - 100) }
+        BOARD_RETRY_BACKOFF_MS.zip(gaps).forEach { (wait, gap) -> assertTrue("read after $gap ms, due after $wait", gap in wait..wait + 100) }
         awaitPending(pending, false)
     }
 
