@@ -25,4 +25,6 @@ data class LinkedInDayData(
     val owner: LinkedInOwner? = null,
     /** Whether the saved board was read after its day ended, so no later read of it will change it; false while none is saved. */
     val boardComplete: Boolean = false,
+    /** Whether the board the player's own post is waiting on has not arrived yet; false once it did or the reads for it ended. */
+    val boardPending: Boolean = false,
 )

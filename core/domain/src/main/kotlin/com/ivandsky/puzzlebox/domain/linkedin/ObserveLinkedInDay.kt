@@ -36,6 +36,7 @@ private fun LinkedInDayData.toView(game: GameId, registry: GameRegistry): Linked
     owner,
     boardFetchedAtMs?.let { LinkedInBoardRead(it, boardComplete) },
     ownScore = (own as? LinkedInOwnState.Imported)?.let { BestScore(it.record.time, it.record.hints) },
+    boardPending = boardPending,
 )
 
 private fun LinkedInDayData.status(): LinkedInDayStatus = when (val linked = link) {

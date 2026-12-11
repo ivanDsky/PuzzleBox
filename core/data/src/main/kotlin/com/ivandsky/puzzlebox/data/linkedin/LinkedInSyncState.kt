@@ -36,6 +36,20 @@ internal class LinkedInSyncState {
     /** Whether a pull joined [key]'s running sync, so that sync sends its calls without waiting for the budget. */
     fun hurried(key: DayKey): Flow<Boolean> = hurried.map { key in it }.distinctUntilChanged()
 
+    /** The days whose post is waiting for the board it made LinkedIn serve: from the post until the board is read or the reads end. */
+    private val boardPending = MutableStateFlow<Set<DayKey>>(emptySet())
+
+    fun boardPending(key: DayKey): Flow<Boolean> = boardPending.map { key in it }.distinctUntilChanged()
+
+    /** [boardPending] for every day of [game] at once: the days [profileId] has a post waiting on. */
+    fun boardPending(profileId: String, game: GameId): Flow<Set<LocalDate>> =
+        boardPending.map { waiting -> waiting.filter { it.profileId == profileId && it.game == game }.mapTo(mutableSetOf()) { it.day } }
+            .distinctUntilChanged()
+
+    fun setBoardPending(key: DayKey, pending: Boolean) {
+        boardPending.update { if (pending) it + key else it - key }
+    }
+
     fun inFlight(key: DayKey): Flow<Boolean> = claims.map { key in it }.distinctUntilChanged()
 
     /** How the last sync of [key] in this process ended, or null before the first. */
@@ -81,6 +95,7 @@ internal class LinkedInSyncState {
         claims.value = emptyMap()
         results.value = emptyMap()
         hurried.value = emptySet()
+        boardPending.value = emptySet()
     }
 
     private suspend fun owned(

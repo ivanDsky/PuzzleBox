@@ -24,6 +24,16 @@ internal class LinkedInBoardTiming(private val nanoTime: () -> Long = System::na
         return answer
     }
 
+    /**
+     * The line of one board read after a post: which [attempt] it was (0 is the read the post made), the [delayMs] the
+     * retry waited before it, how it ended ([LinkedInBoardAfterPost.Result.Published] is logged as fresh) and the time
+     * it took from [since].
+     */
+    fun boardAfterPost(game: GameId, attempt: Int, delayMs: Long, result: LinkedInBoardAfterPost.Result, since: Long) {
+        val ended = if (result == LinkedInBoardAfterPost.Result.Published) "fresh" else result.name
+        Log.d(TAG, "$game board after post attempt=$attempt delay=${delayMs}ms result=$ended took=${ms(since, nanoTime())}ms")
+    }
+
     private fun ms(from: Long, to: Long): Long = (to - from) / 1_000_000
 
     companion object {
