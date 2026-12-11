@@ -33,9 +33,8 @@ internal fun ResultPickerHeader(allDone: Boolean, rolloverAt: Instant?, modifier
 @Composable
 private fun AllSolved(rolloverAt: Instant?) {
     Column(
-        modifier = Modifier.fillMaxWidth().testTag("result.all_done"),
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm, bottom = Spacing.xs).testTag("result.all_done"),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         Text(
             text = "All of today's puzzles solved",
