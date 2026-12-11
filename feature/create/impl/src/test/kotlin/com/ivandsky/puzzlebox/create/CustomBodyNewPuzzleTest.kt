@@ -166,13 +166,12 @@ class CustomBodyNewPuzzleTest {
         composeRule.onNodeWithTag(NEW).performClick()
         composeRule.onNodeWithTag("$GAME${solo.value}").performClick()
 
-        composeRule.waitUntil { drafts.rows.containsKey("draft-1") }
+        composeRule.waitForIdle()
         assertEquals(emptyList<String>(), tagsStartingWith(SIZE))
         assertEquals(emptyList<String>(), tagsStartingWith(BACK))
         val draft = drafts.rows.getValue("draft-1")
         assertEquals(solo, draft.gameId)
         assertEquals(soloSize, draft.variant)
-        composeRule.waitForIdle()
         assertEquals(listOf("draft-1"), openedDrafts)
         composeRule.onAllNodesWithTag(SHEET).fetchSemanticsNodes().let { assertEquals(0, it.size) }
     }
@@ -183,11 +182,10 @@ class CustomBodyNewPuzzleTest {
         composeRule.onNodeWithTag("$GAME${queens.value}").performClick()
         composeRule.onNodeWithTag("${SIZE}queens/8").performScrollTo().performClick()
 
-        composeRule.waitUntil { drafts.rows.containsKey("draft-1") }
+        composeRule.waitForIdle()
         val draft = drafts.rows.getValue("draft-1")
         assertEquals(queens, draft.gameId)
         assertEquals(VariantId("queens/8"), draft.variant)
-        composeRule.waitForIdle()
         assertEquals(listOf("draft-1"), openedDrafts)
         composeRule.onAllNodesWithTag(SHEET).fetchSemanticsNodes().let { assertEquals(0, it.size) }
     }
