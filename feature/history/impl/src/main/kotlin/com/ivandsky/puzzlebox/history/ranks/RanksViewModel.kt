@@ -121,9 +121,12 @@ internal class RanksViewModel(
     private val freshness = linkedIn?.let { RanksFreshness(clock) }
     private val pullSync = linkedIn?.let { RanksPullSync(it, viewModelScope, ::shownLinkedInDay) }
 
-    /** The pull-to-refresh indicator: a pull's own brief one, held while the pull's LinkedIn sync runs when there is one. */
+    /**
+     * The pull-to-refresh indicator: a pull's own brief one, held while the pull's LinkedIn sync runs when there is one,
+     * and while the shown Friends Day board waits for the board the player's post made LinkedIn serve.
+     */
     val refreshing: StateFlow<Boolean> = pullSync?.let { sync ->
-        combine(reads.refreshing, sync.syncing) { pulling, syncing -> pulling || syncing }
+        combine(reads.refreshing, sync.syncing, boardPendingOf(linkedIn)) { pulling, syncing, pending -> pulling || syncing || pending }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
     } ?: reads.refreshing
 
@@ -133,12 +136,22 @@ internal class RanksViewModel(
     }
 
     /** The game day whose LinkedIn part the board shows: a game's Day board in Friends; no other board has one. */
-    private suspend fun shownLinkedInDay(): ObserveLinkedInDayView.Target? {
-        val picked = selection.value
-        val board = picked.board as? RanksBoard.Game ?: return null
-        if (picked.window != RanksSelection.Window.Day || picked.scope != RankScope.Friends) return null
-        return ObserveLinkedInDayView.Target(board.id, picked.day ?: today().first())
+    private suspend fun shownLinkedInDay(): ObserveLinkedInDayView.Target? = shownLinkedInDays().first()
+
+    /** [shownLinkedInDay] as the selection changes it and the game's day rolls over. */
+    private fun shownLinkedInDays(): Flow<ObserveLinkedInDayView.Target?> = selection.flatMapLatest { picked ->
+        val board = picked.board as? RanksBoard.Game
+        if (board == null || picked.window != RanksSelection.Window.Day || picked.scope != RankScope.Friends) {
+            flowOf(null)
+        } else {
+            (picked.day?.let(::flowOf) ?: today()).map { ObserveLinkedInDayView.Target(board.id, it) }
+        }
     }
+
+    /** Whether the shown LinkedIn day is waiting for the board a post of the player's made LinkedIn serve; false without LinkedIn. */
+    private fun boardPendingOf(linkedIn: ObserveLinkedInDayView?): Flow<Boolean> = shownLinkedInDays().flatMapLatest { target ->
+        if (linkedIn == null || target == null) flowOf(false) else linkedIn.observed(target).map { it.boardPending }
+    }.distinctUntilChanged()
 
     private val nudge: Flow<Boolean> = preferences.tutorialSeen(SWIPE_NUDGE).map { !it }
 

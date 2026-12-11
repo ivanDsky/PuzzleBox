@@ -38,8 +38,12 @@ import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.robolectric.RuntimeEnvironment
@@ -82,6 +86,21 @@ internal class LinkedInPostRig(
     val link: LinkedInLink = DataStoreLinkedInLink(data, db, cookies, testAvatars(File(root, "linkedin_avatars")), storeLock)
     val posts: LinkedInPosts by lazy { door() }
 
+    /** The day store the latest [door] reads boards through, which is also what a screen of the day observes. */
+    private var days: RoomLinkedInDays? = null
+
+    /**
+     * Whether a screen of today's connections is told the post's board is pending, as it is told over time. Room answers on
+     * its own thread, so a read of it is only as current as the last answer that thread has given.
+     */
+    fun watchPending(): StateFlow<Boolean> {
+        posts
+        val seen = MutableStateFlow(false)
+        val observed = checkNotNull(days).observeRange(game, today, today).map { it.getValue(today).boardPending }
+        test.backgroundScope.launch(UnconfinedTestDispatcher(test.testScheduler)) { observed.collect { seen.value = it } }
+        return seen
+    }
+
     /**
      * A door over the same stores, which is also what the next process start has. Its app scope is a
      * supervisor, as the app's is, so a post that throws fails its callers and not the scope.
@@ -104,7 +123,7 @@ internal class LinkedInPostRig(
         boardAfterPost = RoomLinkedInDays(
             link, source, completions, daily, calendar, registry, db, budget, testAvatars(File(root, "linkedin_avatars")), storeLock,
             LinkedInPostLog(data), FakeOwnerScope(),
-        ) { NOW },
+        ) { NOW }.also { days = it },
         scope = CoroutineScope(test.backgroundScope.coroutineContext + SupervisorJob(test.backgroundScope.coroutineContext.job)),
     )
 

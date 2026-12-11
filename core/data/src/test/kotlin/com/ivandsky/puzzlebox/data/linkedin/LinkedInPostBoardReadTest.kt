@@ -4,12 +4,14 @@ import com.ivandsky.puzzlebox.game.linkedin.LinkedInBoard
 import com.ivandsky.puzzlebox.game.linkedin.LinkedInOwnResult
 import com.ivandsky.puzzlebox.game.linkedin.LinkedInRead
 import com.ivandsky.puzzlebox.game.linkedin.LinkedInSendResult
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -41,30 +43,46 @@ class LinkedInPostBoardReadTest {
     /**
      * Runs the scheduler until the post's board reads have reached [reads] and stored a board. Room answers on its own
      * thread, which the test scheduler does not see, so a fixed number of rounds is a race on a loaded machine; this
-     * waits for the thing itself. The clock stays put unless [pastRetry]: the retry's delay lives in the app scope,
-     * which the test treats as background, and advanceUntilIdle does not wait for background work, so the retry is
-     * fired by moving the clock past it, never by idling.
+     * waits for the thing itself. The clock stays put unless [stepMs] is set: the retries' delays live in the app scope,
+     * which the test treats as background, and advanceUntilIdle does not wait for background work, so a retry is fired
+     * by moving the clock, never by idling. Returns the virtual milliseconds the wait moved the clock by.
      */
     private suspend fun TestScope.awaitBoard(
         rig: LinkedInPostRig,
         reads: Int = 1,
         ghosts: Int = 1,
-        pastRetry: Boolean = false,
-    ) {
-        val deadline = System.nanoTime() + AWAIT_NANOS
+        stepMs: Long = 0,
+        waitNanos: Long = AWAIT_NANOS,
+    ): Long {
+        val started = testScheduler.currentTime
+        val deadline = System.nanoTime() + waitNanos
         while ((rig.boardReads < reads || rig.storedGhosts().size < ghosts) && System.nanoTime() < deadline) {
-            if (pastRetry) advanceTimeBy(BOARD_RETRY_MS)
+            if (stepMs > 0) {
+                advanceTimeBy(stepMs)
+                Thread.sleep(1)
+            }
+            runCurrent()
+        }
+        return testScheduler.currentTime - started
+    }
+
+    /** Lets the clock run far past every retry, Room's thread included, to show that no read is left to come. */
+    private suspend fun TestScope.settleLate(rig: LinkedInPostRig) {
+        repeat(3) {
+            rig.storedGhosts()
+            advanceTimeBy(10 * BOARD_RETRY_BACKOFF_MS.sum())
             runCurrent()
         }
     }
 
-    /** Lets the clock run far past any retry, Room's thread included, to show that no read is left to come. */
-    private suspend fun TestScope.settleLate(rig: LinkedInPostRig) {
-        repeat(3) {
-            rig.storedGhosts()
-            advanceTimeBy(10 * BOARD_RETRY_MS)
+    /** Waits, in real time and without moving the clock, until Room's answers have told [pending] to be [expected]. */
+    private fun TestScope.awaitPending(pending: StateFlow<Boolean>, expected: Boolean) {
+        val deadline = System.nanoTime() + AWAIT_NANOS
+        while (pending.value != expected && System.nanoTime() < deadline) {
             runCurrent()
+            Thread.sleep(1)
         }
+        assertEquals("the board is pending", expected, pending.value)
     }
 
     private val withoutMe = LinkedInRead.Ok(LinkedInBoard(LinkedInPostRig.BOARD.rows.filter { it.memberRef != "me" }))
@@ -174,34 +192,73 @@ class LinkedInPostBoardReadTest {
     }
 
     @Test
-    fun `a board that does not hold the player yet is read once more after a delay and then never again`() = runTest {
+    fun `a board that does not hold the player yet is read again within seconds, and once it does no more`() = runTest {
         val rig = rig()
         rig.postable()
         rig.boardable(withoutMe)
+        val pending = rig.watchPending()
 
         rig.submit()
         awaitBoard(rig)
         assertEquals(1, rig.boardReads)
+        awaitPending(pending, true)
 
         rig.source.respondBoard("me", 6, 712, 0, LinkedInRead.Ok(LinkedInPostRig.BOARD))
-        awaitBoard(rig, reads = 2, ghosts = 2, pastRetry = true)
+        val waitedMs = awaitBoard(rig, reads = 2, stepMs = 100)
+        awaitBoard(rig, reads = 2, ghosts = 2)
         settleLate(rig)
 
+        assertTrue("waited ${waitedMs}ms for the second read", waitedMs < 5_000)
         assertEquals(2, rig.boardReads)
         assertEquals(listOf("friend", "me"), rig.storedGhosts().sorted())
+        awaitPending(pending, false)
     }
 
     @Test
-    fun `a board that still does not hold the player after the retry is not read a third time`() = runTest {
+    fun `a board that still does not hold the player is read three more times, 3 then 6 then 12 seconds apart, and then no more`() = runTest {
         val rig = rig()
         rig.postable()
         rig.boardable(withoutMe)
+        val pending = rig.watchPending()
 
         rig.submit()
-        awaitBoard(rig, reads = 2, pastRetry = true)
+        awaitBoard(rig)
+        val gaps = (2..4).map { read -> awaitBoard(rig, reads = read, stepMs = 100) }
         settleLate(rig)
 
-        assertEquals(2, rig.boardReads)
+        assertEquals(4, rig.boardReads)
+        BOARD_RETRY_BACKOFF_MS.zip(gaps).forEach { (wait, gap) -> assertTrue("read after $gap ms, due after $wait", gap >= wait - 100) }
+        awaitPending(pending, false)
+    }
+
+    @Test
+    fun `the board is pending from the post until the reads end`() = runTest {
+        val rig = rig()
+        rig.postable()
+        rig.boardable(withoutMe)
+        val pending = rig.watchPending()
+
+        rig.submit()
+        awaitBoard(rig)
+        awaitPending(pending, true)
+        awaitBoard(rig, reads = 4, stepMs = 500)
+        settleLate(rig)
+
+        awaitPending(pending, false)
+    }
+
+    @Test
+    fun `a board read that could not reach LinkedIn leaves nothing pending`() = runTest {
+        val rig = rig()
+        rig.postable()
+        rig.boardable(LinkedInRead.Offline)
+        val pending = rig.watchPending()
+
+        rig.submit()
+        awaitBoard(rig, ghosts = 0)
+        settleLate(rig)
+
+        awaitPending(pending, false)
     }
 
     @Test

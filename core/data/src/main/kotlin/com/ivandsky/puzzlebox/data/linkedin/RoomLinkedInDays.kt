@@ -76,6 +76,9 @@ internal class RoomLinkedInDays(
     override suspend fun read(game: GameId, day: LocalDate, profileId: String): LinkedInBoardAfterPost.Result =
         daySync.readBoardAfterPost(game, day, profileId)
 
+    override fun setBoardPending(game: GameId, day: LocalDate, profileId: String, pending: Boolean) =
+        syncState.setBoardPending(DayKey(profileId, game, day), pending)
+
     override fun willRead(game: GameId, day: LocalDate): Boolean = daySync.willRead(game, day)
 
     /**
@@ -96,9 +99,9 @@ internal class RoomLinkedInDays(
                 imported(game, day),
                 savedBoards.observe(game, day, profileId),
                 fetches(game, day, profileId),
-                inFlight(game, day, profileId),
+                combine(inFlight(game, day, profileId), boardPending(game, day, profileId), ::Pair),
                 lastSync(game, day, profileId),
-            ) { import, board, fetches, inFlight, lastSync -> dayData(linked, game, day, import, board, fetches, inFlight, lastSync) }
+            ) { import, board, fetches, (inFlight, pending), lastSync -> dayData(linked, game, day, import, board, fetches, inFlight, pending, lastSync) }
             // Room emits again on any write to a table, so a sync of another day would repeat this one.
         }.distinctUntilChanged()
 
@@ -114,11 +117,11 @@ internal class RoomLinkedInDays(
                 imports(game),
                 savedBoards.observe(game, days, profileId),
                 fetches(game, from, to, profileId),
-                inFlight(game, profileId),
+                combine(inFlight(game, profileId), boardPending(game, profileId), ::Pair),
                 lastSync(game, profileId),
-            ) { imports, boards, fetches, inFlight, lastSync ->
+            ) { imports, boards, fetches, (inFlight, pending), lastSync ->
                 days.associateWith { day ->
-                    dayData(linked, game, day, imports[day], boards.getValue(day), fetches[day].orEmpty(), day in inFlight, lastSync[day])
+                    dayData(linked, game, day, imports[day], boards.getValue(day), fetches[day].orEmpty(), day in inFlight, day in pending, lastSync[day])
                 }
             }
         }.distinctUntilChanged()
@@ -148,6 +151,7 @@ internal class RoomLinkedInDays(
         board: SavedBoardDays.Saved,
         fetches: List<FetchLogEntity>,
         inFlight: Boolean,
+        boardPending: Boolean,
         lastSync: LinkedInSync?,
     ): LinkedInDayData {
         // Read on every emission, never watched: a day held open across the game's midnight
@@ -164,6 +168,7 @@ internal class RoomLinkedInDays(
             boardFetchedAtMs = board.readAtMs,
             boardComplete = board.complete,
             owner = board.owner,
+            boardPending = boardPending,
         )
     }
 
@@ -189,6 +194,9 @@ internal class RoomLinkedInDays(
     private fun inFlight(game: GameId, day: LocalDate, profileId: String?): Flow<Boolean> =
         if (profileId == null) flowOf(false) else syncState.inFlight(DayKey(profileId, game, day))
 
+    private fun boardPending(game: GameId, day: LocalDate, profileId: String?): Flow<Boolean> =
+        if (profileId == null) flowOf(false) else syncState.boardPending(DayKey(profileId, game, day))
+
     private fun lastSync(game: GameId, day: LocalDate, profileId: String?): Flow<LinkedInSync?> =
         if (profileId == null) flowOf(null) else syncState.lastSync(DayKey(profileId, game, day))
 
@@ -197,6 +205,9 @@ internal class RoomLinkedInDays(
 
     private fun inFlight(game: GameId, profileId: String?): Flow<Set<LocalDate>> =
         if (profileId == null) flowOf(emptySet()) else syncState.inFlight(profileId, game)
+
+    private fun boardPending(game: GameId, profileId: String?): Flow<Set<LocalDate>> =
+        if (profileId == null) flowOf(emptySet()) else syncState.boardPending(profileId, game)
 
     private fun lastSync(game: GameId, profileId: String?): Flow<Map<LocalDate, LinkedInSync>> =
         if (profileId == null) flowOf(emptyMap()) else syncState.lastSync(profileId, game)

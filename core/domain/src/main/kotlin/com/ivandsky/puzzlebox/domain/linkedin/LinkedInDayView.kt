@@ -12,6 +12,8 @@ import com.ivandsky.puzzlebox.game.BestScore
  * in place of the player's PuzzleBox time. It is the import the phone holds, whatever [status] says: a pause, a
  * disconnect or an unreachable LinkedIn changes the status line, never whether an import counts. Left out, it is the
  * import [status] itself carries.
+ *
+ * [boardPending] holds from the player's own post until the board it made LinkedIn serve has been read or its reads ran out.
  */
 data class LinkedInDayView(
     val status: LinkedInDayStatus,
@@ -19,4 +21,5 @@ data class LinkedInDayView(
     val owner: LinkedInOwner? = null,
     val boardRead: LinkedInBoardRead? = null,
     val ownScore: BestScore? = (status as? LinkedInDayStatus.Imported)?.let { BestScore(it.timeMs, it.hints) },
+    val boardPending: Boolean = false,
 )
