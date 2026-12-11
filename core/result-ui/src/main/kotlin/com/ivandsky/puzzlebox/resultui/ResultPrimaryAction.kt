@@ -84,19 +84,24 @@ internal fun ResultCountdown(rolloverAt: Instant?, modifier: Modifier = Modifier
             color = MaterialTheme.colorScheme.onSurface,
         )
         if (rolloverAt != null) {
-            var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-            LaunchedEffect(rolloverAt) {
-                while (now < rolloverAt.toEpochMilli()) {
-                    delay(TICK_MS - now % TICK_MS)
-                    now = System.currentTimeMillis()
-                }
-            }
             Text(
-                text = "New puzzles in ${formatDuration(rolloverAt.toEpochMilli() - now)}",
+                text = "New puzzles in ${rememberTimeLeft(rolloverAt)}",
                 style = MaterialTheme.typography.bodyLarge.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("result.countdown"),
             )
         }
     }
+}
+
+@Composable
+internal fun rememberTimeLeft(rolloverAt: Instant): String {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(rolloverAt) {
+        while (now < rolloverAt.toEpochMilli()) {
+            delay(TICK_MS - now % TICK_MS)
+            now = System.currentTimeMillis()
+        }
+    }
+    return formatDuration(rolloverAt.toEpochMilli() - now)
 }
