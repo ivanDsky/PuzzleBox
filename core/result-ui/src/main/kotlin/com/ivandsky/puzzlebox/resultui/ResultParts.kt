@@ -42,33 +42,23 @@ internal fun ResultActions(
     onChallenge: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        ActionRow(primary, onPrimary, onShare, onPlayAgain, rolloverAt)
-        if (challenge != null && onChallenge != null) {
-            SecondaryButton(
-                text = "Challenge ${challenge.name}",
-                onClick = onChallenge,
-                modifier = Modifier.fillMaxWidth().testTag("result.challenge"),
-            )
+        val step = primary.step()
+        if (step == null) {
+            ResultCountdown(rolloverAt, Modifier.fillMaxWidth())
+        } else {
+            PrimaryButton(text = step.text, onClick = onPrimary, modifier = Modifier.fillMaxWidth().testTag(step.tag))
         }
+        ResultSecondaryActions(onShare, onPlayAgain, challenge, onChallenge)
     }
 }
 
 @Composable
-private fun ActionRow(
-    primary: ResultPrimaryAction,
-    onPrimary: () -> Unit,
+internal fun ResultSecondaryActions(
     onShare: () -> Unit,
     onPlayAgain: (() -> Unit)?,
-    rolloverAt: Instant?,
+    challenge: ResultPrimaryAction.ChallengeFriend?,
+    onChallenge: (() -> Unit)?,
 ) {
-    val step = primary.step()
-    val primaryButton: @Composable (Modifier) -> Unit = { modifier ->
-        if (step == null) {
-            ResultCountdown(rolloverAt, modifier)
-        } else {
-            PrimaryButton(text = step.text, onClick = onPrimary, modifier = modifier.testTag(step.tag))
-        }
-    }
     val shareButton: @Composable (Modifier) -> Unit = { modifier ->
         SecondaryButton(
             text = "Share",
@@ -88,11 +78,17 @@ private fun ActionRow(
         )
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        primaryButton(Modifier.fillMaxWidth())
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             // Share keeps its own width; Play again takes the rest, so both labels fit a phone row.
             shareButton(if (onPlayAgain == null) Modifier.weight(1f) else Modifier)
             onPlayAgain?.let { playAgainButton(Modifier.weight(1f), it) }
+        }
+        if (challenge != null && onChallenge != null) {
+            SecondaryButton(
+                text = "Challenge ${challenge.name}",
+                onClick = onChallenge,
+                modifier = Modifier.fillMaxWidth().testTag("result.challenge"),
+            )
         }
     }
 }
