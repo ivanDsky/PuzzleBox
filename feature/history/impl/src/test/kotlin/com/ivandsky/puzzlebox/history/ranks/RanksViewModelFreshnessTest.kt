@@ -123,7 +123,7 @@ class RanksViewModelFreshnessTest {
     }
 
     @Test
-    fun `a pull asks LinkedIn for the shown game's Friends day once`() = runTest {
+    fun `a pull asks LinkedIn for the shown game's Friends day once, as the player's own read`() = runTest {
         val h = hub().apply { befriend("maya"); read(Duration.ofMinutes(5)) }
         val viewModel = h.viewModel(linkedIn = true)
         viewModel.zip(RankScope.Friends)
@@ -131,7 +131,8 @@ class RanksViewModelFreshnessTest {
         viewModel.refresh()
         runCurrent()
 
-        assertEquals(listOf(ZIP to today), h.linkedInDays.syncCalls)
+        assertEquals(listOf(ZIP to today), h.linkedInDays.refreshCalls)
+        assertEquals(emptyList<Any>(), h.linkedInDays.syncCalls)
     }
 
     @Test
@@ -144,7 +145,7 @@ class RanksViewModelFreshnessTest {
         viewModel.refresh()
         runCurrent()
 
-        assertEquals(listOf(ZIP to picked), h.linkedInDays.syncCalls)
+        assertEquals(listOf(ZIP to picked), h.linkedInDays.refreshCalls)
     }
 
     @Test
@@ -164,6 +165,7 @@ class RanksViewModelFreshnessTest {
         runCurrent()
 
         assertEquals(emptyList<Any>(), h.linkedInDays.syncCalls)
+        assertEquals(emptyList<Any>(), h.linkedInDays.refreshCalls)
     }
 
     @Test
@@ -196,6 +198,6 @@ class RanksViewModelFreshnessTest {
         viewModel.refresh()
         runCurrent()
 
-        assertEquals(1, h.linkedInDays.syncCalls.size)
+        assertEquals(1, h.linkedInDays.refreshCalls.size)
     }
 }

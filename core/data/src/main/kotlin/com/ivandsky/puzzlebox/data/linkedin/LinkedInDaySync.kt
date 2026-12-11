@@ -11,13 +11,17 @@ import com.ivandsky.puzzlebox.game.linkedin.LinkedInOwnResult
 import com.ivandsky.puzzlebox.game.linkedin.LinkedInRead
 import com.ivandsky.puzzlebox.model.GameId
 import java.time.LocalDate
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 
 /**
  * One day's sync: the own result, then the board when the day is in LinkedIn's window. Reads nothing
  * unless the link is connected, an item's cache window says it is due and a call slot of the budget is
- * free (a shown day waits for one), and the first rejection pauses every later read. The day view reads
- * the same state through [RoomLinkedInDays]; this class only writes it.
+ * free (a shown day waits for one; a read the player asked for goes at once), and the first rejection pauses every
+ * later read. The day view reads the same state through [RoomLinkedInDays]; this class only writes it.
  */
 internal class LinkedInDaySync(
     private val link: LinkedInLink,
@@ -33,13 +37,17 @@ internal class LinkedInDaySync(
     private val storeLock: LinkedInStoreLock,
     private val postLog: LinkedInPostLog,
     private val syncState: LinkedInSyncState,
+    private val timing: LinkedInBoardTiming = LinkedInBoardTiming(),
     private val clock: () -> Long,
 ) {
 
-    /** Syncs the day as [profileId], the connected profile the caller read once; every later link read checks it still is. */
-    suspend fun sync(game: GameId, day: LocalDate, profileId: String): LinkedInSync {
+    /**
+     * Syncs the day as [profileId], the connected profile the caller read once; every later link read checks it still is.
+     * A [userStarted] sync, a pull, does not wait for the budget.
+     */
+    suspend fun sync(game: GameId, day: LocalDate, profileId: String, userStarted: Boolean = false): LinkedInSync {
         val readable = readable(game, day) ?: return LinkedInSync.NotLinkedInGame
-        val request = Request(game, day, readable.delta, profileId, readable.typeId)
+        val request = Request(game, day, readable.delta, profileId, readable.typeId, userStarted)
 
         syncOwn(request, readable.ownNumber)?.let { return it }
         if (window.inBoardWindow(request.delta)) {
@@ -68,9 +76,12 @@ internal class LinkedInDaySync(
     /** Null when the own result is done (read, or not due) and the sync goes on; else the result that ends it. */
     private suspend fun syncOwn(request: Request, number: Int): LinkedInSync? {
         if (!due(request, LinkedInItem.Own, clock())) return null
+        val since = timing.start()
         awaitSlot(request)?.let { return it }
         val nowMs = clock()
-        val read = source.ownResult(request.profileId, request.typeId, number)
+        val read = timing.call(request.game, "own", request.userStarted, since) {
+            source.ownResult(request.profileId, request.typeId, number)
+        }
         return settle(request, read) { result ->
             when (result) {
                 is LinkedInOwnResult.Solved -> {
@@ -90,11 +101,12 @@ internal class LinkedInDaySync(
 
     /**
      * Reads the board now, the day's own result having just landed on LinkedIn: unlike [sync] it does not ask the
-     * cache window, since a board read before the result was there says nothing of the connections.
+     * cache window, since a board read before the result was there says nothing of the connections. It follows the
+     * player's own post, so it does not wait for the budget either.
      */
     suspend fun readBoardAfterPost(game: GameId, day: LocalDate, profileId: String): LinkedInBoardAfterPost.Result {
         val readable = readable(game, day) ?: return LinkedInBoardAfterPost.Result.NotRead
-        val request = Request(game, day, readable.delta, profileId, readable.typeId)
+        val request = Request(game, day, readable.delta, profileId, readable.typeId, userStarted = true)
         if (!window.inBoardWindow(request.delta)) return LinkedInBoardAfterPost.Result.NotRead
         val todayNumber = daily.puzzleNumber(game, request.today) ?: return LinkedInBoardAfterPost.Result.NotRead
         var listed = false
@@ -114,9 +126,12 @@ internal class LinkedInDaySync(
         stored: (LinkedInBoard) -> Unit = {},
     ): LinkedInSync? {
         if (!force && !due(request, LinkedInItem.Board, clock())) return null
+        val since = timing.start()
         awaitSlot(request)?.let { return it }
         val nowMs = clock()
-        val read = source.board(request.profileId, request.typeId, todayNumber, request.delta)
+        val read = timing.call(request.game, if (force) "board after post" else "board", request.userStarted, since) {
+            source.board(request.profileId, request.typeId, todayNumber, request.delta)
+        }
         return settle(request, read) { board ->
             // The wipe count is read first, under the store lock, so a disconnect cannot slip in before it.
             val started = avatars.generation()
@@ -135,15 +150,22 @@ internal class LinkedInDaySync(
 
     /**
      * Waits for a free call slot for as long as the day is on screen: the sync is cancelled with the day, so
-     * a day left never sends the call it waited for. The wait can be long and another day's call may have been
-     * rejected meanwhile, so the link is read again once the slot is taken: null when the call may go out,
-     * else the result that ends the sync.
+     * a day left never sends the call it waited for. A read the player asked for takes its slot at once, and so does
+     * a waiting sync a pull joined ([LinkedInSyncState.hurried]); either still counts in the budget. The wait can be
+     * long and another day's call may have been rejected meanwhile, so the link is read again once the slot is taken:
+     * null when the call may go out, else the result that ends the sync.
      */
     private suspend fun awaitSlot(request: Request): LinkedInSync? {
-        budget.acquire()
+        if (request.userStarted || !acquiredBeforeHurried(request)) budget.takeNow()
         val linked = link.state.first()
         return if (linked == LinkState.Connected(request.profileId)) null else unlinked(linked)
     }
+
+    /** True once [budget] gave the background sync a slot; false when a pull hurried the day first, with no slot taken. */
+    private suspend fun acquiredBeforeHurried(request: Request): Boolean = merge(
+        flow { budget.acquire(); emit(true) },
+        syncState.hurried(DayKey(request.profileId, request.game, request.day)).filter { it }.map { false },
+    ).first()
 
     private suspend fun due(request: Request, item: LinkedInItem, nowMs: Long): Boolean {
         val row = fetchLog.get(request.game.value, request.day.toString(), item.name, request.profileId)
@@ -211,6 +233,7 @@ internal class LinkedInDaySync(
         val delta: Int,
         val profileId: String,
         val typeId: Int,
+        val userStarted: Boolean,
     ) {
         /** The game's today as this sync saw it. */
         val today: LocalDate get() = day.plusDays(delta.toLong())

@@ -298,6 +298,16 @@ class ObserveLinkedInDayViewTest {
     }
 
     @Test
+    fun pullReadsTheGivenDayAsThePlayersOwnReadNotABackgroundSync() = runTest(main.testDispatcher) {
+        val holder = holder()
+
+        holder.pull(Target(game, dayB))
+
+        assertEquals(listOf(game to dayB), days.refreshCalls)
+        assertEquals(emptyList<Any>(), days.syncCalls)
+    }
+
+    @Test
     fun refreshReturnsOnlyWhenTheSyncEnds() = runTest(main.testDispatcher) {
         val gate = CompletableDeferred<Unit>()
         days.syncGate = gate

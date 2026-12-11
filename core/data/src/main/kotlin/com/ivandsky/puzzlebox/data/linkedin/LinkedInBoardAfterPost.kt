@@ -8,8 +8,9 @@ import kotlinx.coroutines.launch
 
 /**
  * The board read a post makes once the day's result is on LinkedIn, which serves a connections board only to a
- * player who has played the day. It goes through the day sync's budget, link checks and stores, but never asks
- * the day's cache window: whatever board the phone read before the post was read without the player's result.
+ * player who has played the day. It goes through the day sync's link checks and stores and counts in its budget, but
+ * as the follow-up of the player's own post it never waits for a slot, and it never asks the day's cache window:
+ * whatever board the phone read before the post was read without the player's result.
  */
 internal interface LinkedInBoardAfterPost {
 

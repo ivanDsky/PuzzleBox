@@ -4,7 +4,8 @@ import kotlinx.coroutines.delay
 
 /**
  * At most [limit] background calls per rolling [windowMs]. One instance is shared by every game, so the
- * cap holds for the whole app however many day views ask at once; a post the player asked for skips it.
+ * cap holds for the whole app however many day views ask at once; a post, a pull or a board read after a post, all
+ * asked for by the player, skip it.
  */
 internal class LinkedInCallBudget(private val nowMs: () -> Long, private val limit: Int = 6, private val windowMs: Long = 60_000) {
     /** When each call still inside the window was let through, oldest first. */
@@ -30,7 +31,7 @@ internal class LinkedInCallBudget(private val nowMs: () -> Long, private val lim
     }
 
     /**
-     * Records a call made now without waiting, even past [limit]: for a post the player asked for, which
+     * Records a call made now without waiting, even past [limit]: for a read or post the player asked for, which
      * LinkedIn's web client would send at once too. It still counts, so background callers wait behind it.
      */
     @Synchronized

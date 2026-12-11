@@ -43,6 +43,18 @@ class FakeLinkedInDays : LinkedInDays {
         return syncResult
     }
 
+    private val pulled = CopyOnWriteArrayList<Pair<GameId, LocalDate>>()
+
+    /** Every [refresh] so far as `(game, day)`, oldest first; a refresh is not a [sync] and is not in [syncCalls]. */
+    val refreshCalls: List<Pair<GameId, LocalDate>> get() = pulled.toList()
+
+    /** Records its call apart from [sync]'s, then behaves as [sync] does. */
+    override suspend fun refresh(game: GameId, day: LocalDate): LinkedInSync {
+        pulled += game to day
+        syncGate?.await()
+        return syncResult
+    }
+
     private val unread = CopyOnWriteArrayList<Pair<GameId, LocalDate>>()
 
     /** Every day reads (true) until a test says a day is not read: not a LinkedIn game, a future day. */

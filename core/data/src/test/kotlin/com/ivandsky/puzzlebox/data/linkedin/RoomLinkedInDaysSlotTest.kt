@@ -192,6 +192,54 @@ class RoomLinkedInDaysSlotTest {
         }
     }
 
+    @Test
+    fun `the board read after a post does not wait behind the background syncs that spent the budget`() = runTest {
+        respondAll(today)
+        val stamped = StampedLinkedInAccountSource(source) { testScheduler.currentTime }
+        val (days, _) = spentBudget(limit = 6, stamped)
+
+        // The board LinkedIn answers holds no rows, so the player is not on it yet.
+        assertEquals(LinkedInBoardAfterPost.Result.NotYet, days.read(zip, today, "me"))
+
+        assertEquals(listOf("board@0"), stamped.sent)
+    }
+
+    @Test
+    fun `a pull reads at once though background syncs spent the budget, and its calls still count`() = runTest {
+        val day = ago(3)
+        respondAll(day)
+        val stamped = StampedLinkedInAccountSource(source) { testScheduler.currentTime }
+        val (days, _) = spentBudget(limit = 2, stamped)
+        advanceTimeBy(30_000)
+
+        assertEquals(LinkedInSync.Done, days.refresh(zip, day))
+        assertEquals(listOf("own@30000", "board@30000"), stamped.sent)
+
+        val later = ago(4)
+        respondAll(later)
+        ownAlreadyRead(later)
+        assertEquals(LinkedInSync.Done, days.sync(zip, later))
+        // The background slots free at 60 s, but the pull's two calls hold the window full until 90 s.
+        assertEquals(listOf("own@30000", "board@30000", "board@90000"), stamped.sent)
+    }
+
+    @Test
+    fun `a pull of a day whose background sync waits for a slot hurries that sync instead of waiting with it`() = runTest {
+        val day = ago(3)
+        respondAll(day)
+        ownAlreadyRead(day)
+        val stamped = StampedLinkedInAccountSource(source) { testScheduler.currentTime }
+        val (days, spent) = spentBudget(limit = 1, stamped)
+
+        val background = async { days.sync(zip, day) }
+        spent.waiting.await()
+        advanceTimeBy(10_000)
+
+        assertEquals(LinkedInSync.Done, days.refresh(zip, day))
+        assertEquals(LinkedInSync.Done, background.await())
+        assertEquals(listOf("board@10000"), stamped.sent)
+    }
+
     /** Signals through [waiting] once every slot is spent and the sync first asks for one. */
     private class Spent {
         @Volatile
