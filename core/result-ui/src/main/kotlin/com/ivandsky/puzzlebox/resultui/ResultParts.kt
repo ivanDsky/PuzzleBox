@@ -116,13 +116,13 @@ private fun ShareAndPlayAgainRow(modifier: Modifier, content: @Composable () -> 
         )
         if (stacked) {
             layout(constraints.maxWidth, sharePlaceable.height + gapPx + againPlaceable.height) {
-                sharePlaceable.place(0, 0)
-                againPlaceable.place(0, sharePlaceable.height + gapPx)
+                sharePlaceable.placeRelative(0, 0)
+                againPlaceable.placeRelative(0, sharePlaceable.height + gapPx)
             }
         } else {
             layout(constraints.maxWidth, maxOf(sharePlaceable.height, againPlaceable.height)) {
-                sharePlaceable.place(0, 0)
-                againPlaceable.place(sharePlaceable.width + gapPx, 0)
+                sharePlaceable.placeRelative(0, 0)
+                againPlaceable.placeRelative(sharePlaceable.width + gapPx, 0)
             }
         }
     }
