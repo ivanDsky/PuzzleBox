@@ -8,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -17,10 +18,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ivandsky.puzzlebox.designsystem.CompactTopBar
 import com.ivandsky.puzzlebox.designsystem.PuzzleIcons
 import com.ivandsky.puzzlebox.designsystem.formatDuration
+import com.ivandsky.puzzlebox.gameui.GamePlayRegistry
 import com.ivandsky.puzzlebox.model.GameId
 import com.ivandsky.puzzlebox.model.ShareCode
 import com.ivandsky.puzzlebox.play.api.ReplayKey
 import com.ivandsky.puzzlebox.play.api.ResultKey
+import com.ivandsky.puzzlebox.resultui.LocalResultPickerBrands
 import com.ivandsky.puzzlebox.resultui.ResultBelowCardRows
 import com.ivandsky.puzzlebox.resultui.ResultHeroActions
 import com.ivandsky.puzzlebox.resultui.ResultHeroFacts
@@ -32,6 +35,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 
 /**
@@ -173,17 +177,19 @@ private fun ColumnScope.HeroPage(
         actions = {
             if (pickerOn && !viewModel.playAgain && !state.practice) {
                 val picker by viewModel.picker.collectAsStateWithLifecycle()
-                ResultPickerActions(
-                    picker = picker,
-                    mainStep = primary.pickerMainStep(),
-                    onMainStep = onPrimary,
-                    onPick = { cell -> onPick(cell.gameId) },
-                    onShare = onShare,
-                    onPlayAgain = onPlayAgain,
-                    rolloverAt = state.rolloverAt,
-                    challenge = next.challenge,
-                    onChallenge = next.challenge?.let { friend -> { onChallenge(friend) } },
-                )
+                CompositionLocalProvider(LocalResultPickerBrands provides koinInject<GamePlayRegistry>()::brandOf) {
+                    ResultPickerActions(
+                        picker = picker,
+                        mainStep = primary.pickerMainStep(),
+                        onMainStep = onPrimary,
+                        onPick = { cell -> onPick(cell.gameId) },
+                        onShare = onShare,
+                        onPlayAgain = onPlayAgain,
+                        rolloverAt = state.rolloverAt,
+                        challenge = next.challenge,
+                        onChallenge = next.challenge?.let { friend -> { onChallenge(friend) } },
+                    )
+                }
             } else {
                 ResultHeroActions(
                     primary = primary,
