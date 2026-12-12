@@ -33,6 +33,7 @@ import com.ivandsky.puzzlebox.play.domain.nextUnsolved
 import com.ivandsky.puzzlebox.play.domain.nextthing.ObserveResultNextThing
 import com.ivandsky.puzzlebox.play.friend.FriendPuzzleBoard
 import com.ivandsky.puzzlebox.resultui.LinkedInPostRowState
+import com.ivandsky.puzzlebox.resultui.ResultPicker
 import com.ivandsky.puzzlebox.resultui.ResultPrimaryAction
 import com.ivandsky.puzzlebox.resultui.SamePuzzleSolves
 import com.ivandsky.puzzlebox.resultui.replay.ReplaySectionState
@@ -192,6 +193,14 @@ class ResultViewModel internal constructor(
         val next = ResultArchiveNext(daily, completions, calendar, samePuzzleRows, slot, games.displayName(slot.gameId))
         refOfDay.filterNotNull().flatMapLatest(next::of).distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    }
+
+    val picker: StateFlow<ResultPicker?> = if (moments != null) {
+        combine(playableToday, nextFacts.map { it.primary }, dayRow) { set, primary, day ->
+            set.toResultPicker(after = slot.gameId).takeIf { primary != null && !(day != null && day.puzzleNumber == null) }
+        }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    } else {
+        MutableStateFlow(null)
     }
 
     /** True for a past day's result: a play again counts nothing. */

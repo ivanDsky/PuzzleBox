@@ -25,6 +25,7 @@ import com.ivandsky.puzzlebox.resultui.ResultBelowCardRows
 import com.ivandsky.puzzlebox.resultui.ResultHeroActions
 import com.ivandsky.puzzlebox.resultui.ResultHeroFacts
 import com.ivandsky.puzzlebox.resultui.ResultHeroScreen
+import com.ivandsky.puzzlebox.resultui.ResultPickerActions
 import com.ivandsky.puzzlebox.resultui.ResultPrimaryAction
 import com.ivandsky.puzzlebox.resultui.replay.ReplaySection
 import java.time.LocalDate
@@ -68,6 +69,8 @@ fun ResultRoute(
     onChallenge: (DuelPrefill) -> Unit = {},
     onOpenDay: (GameId, LocalDate) -> Unit = { _, _ -> },
     onOpenPuzzle: (ShareCode) -> Unit = {},
+    pickerOn: Boolean = false,
+    onPick: (GameId) -> Unit = onNext,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: ResultViewModel = koinViewModel(key = key.toString(), parameters = { parametersOf(key, linkedIn) })
@@ -103,7 +106,7 @@ fun ResultRoute(
                 }
             },
         )
-        HeroPage(key, viewModel, state, primary, next, onPrimary, onShare, onPlayAgain, context, onOpenReplay, onOpenRanks, challenge)
+        HeroPage(key, viewModel, state, primary, next, onPrimary, onShare, onPlayAgain, context, onOpenReplay, onOpenRanks, challenge, pickerOn, onPick)
     }
 }
 
@@ -126,6 +129,8 @@ private fun ColumnScope.HeroPage(
     onOpenReplay: (ReplayKey) -> Unit,
     onOpenRanks: (GameId, LocalDate?) -> Unit,
     onChallenge: (ResultPrimaryAction.ChallengeFriend) -> Unit,
+    pickerOn: Boolean,
+    onPick: (GameId) -> Unit,
 ) {
     val insights by viewModel.heroInsights.collectAsStateWithLifecycle()
     val rank by viewModel.heroRank.collectAsStateWithLifecycle()
@@ -166,15 +171,30 @@ private fun ColumnScope.HeroPage(
         onRetryWrite = viewModel::retryRecordWrite.takeIf { state.writeFailed },
         chip = chip,
         actions = {
-            ResultHeroActions(
-                primary = primary,
-                onPrimary = onPrimary,
-                onShare = onShare,
-                onPlayAgain = onPlayAgain,
-                rolloverAt = state.rolloverAt,
-                challenge = next.challenge,
-                onChallenge = next.challenge?.let { friend -> { onChallenge(friend) } },
-            )
+            if (pickerOn && !viewModel.playAgain && !state.practice) {
+                val picker by viewModel.picker.collectAsStateWithLifecycle()
+                ResultPickerActions(
+                    picker = picker,
+                    mainStep = primary.pickerMainStep(),
+                    onMainStep = onPrimary,
+                    onPick = { cell -> onPick(cell.gameId) },
+                    onShare = onShare,
+                    onPlayAgain = onPlayAgain,
+                    rolloverAt = state.rolloverAt,
+                    challenge = next.challenge,
+                    onChallenge = next.challenge?.let { friend -> { onChallenge(friend) } },
+                )
+            } else {
+                ResultHeroActions(
+                    primary = primary,
+                    onPrimary = onPrimary,
+                    onShare = onShare,
+                    onPlayAgain = onPlayAgain,
+                    rolloverAt = state.rolloverAt,
+                    challenge = next.challenge,
+                    onChallenge = next.challenge?.let { friend -> { onChallenge(friend) } },
+                )
+            }
         },
         replay = if (linkedInPost == null && viewModel.playUi == null) {
             null

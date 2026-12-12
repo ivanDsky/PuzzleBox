@@ -1,0 +1,255 @@
+package com.ivandsky.puzzlebox.play.navigation
+
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
+import com.ivandsky.puzzlebox.common.di.commonModule
+import com.ivandsky.puzzlebox.common.flags.ReleaseFlagKey
+import com.ivandsky.puzzlebox.common.flags.ReleaseFlags
+import com.ivandsky.puzzlebox.data.calendar.GameCalendar
+import com.ivandsky.puzzlebox.data.cloud.CloudSync
+import com.ivandsky.puzzlebox.data.identity.IdentityService
+import com.ivandsky.puzzlebox.data.leaderboard.LeaderboardRepository
+import com.ivandsky.puzzlebox.data.leaderboard.SubmitStatusTracker
+import com.ivandsky.puzzlebox.data.match.MatchRepository
+import com.ivandsky.puzzlebox.data.repository.CompletionRepository
+import com.ivandsky.puzzlebox.data.repository.CustomBoardRepository
+import com.ivandsky.puzzlebox.data.repository.DailyEntry
+import com.ivandsky.puzzlebox.data.repository.DailyRepository
+import com.ivandsky.puzzlebox.data.repository.ReceivedPuzzleRepository
+import com.ivandsky.puzzlebox.data.repository.SavedPlayRepository
+import com.ivandsky.puzzlebox.data.repository.SharedPuzzleRepository
+import com.ivandsky.puzzlebox.data.repository.UserPreferencesRepository
+import com.ivandsky.puzzlebox.data.visibility.HiddenPuzzles
+import com.ivandsky.puzzlebox.data.visibility.VisibilityRepository
+import com.ivandsky.puzzlebox.designsystem.PuzzleBoxTheme
+import com.ivandsky.puzzlebox.domain.ComputeStreak
+import com.ivandsky.puzzlebox.domain.GetNextRollover
+import com.ivandsky.puzzlebox.domain.GetPuzzleDay
+import com.ivandsky.puzzlebox.domain.ObserveGameHistory
+import com.ivandsky.puzzlebox.domain.ObserveGameStats
+import com.ivandsky.puzzlebox.domain.ObserveLeaderboard
+import com.ivandsky.puzzlebox.domain.ObserveResultRank
+import com.ivandsky.puzzlebox.domain.ObserveTodaySet
+import com.ivandsky.puzzlebox.domain.SyncTodayPuzzles
+import com.ivandsky.puzzlebox.domain.ranks.ObserveFriendUids
+import com.ivandsky.puzzlebox.game.CompletionRecord
+import com.ivandsky.puzzlebox.game.GameRegistry
+import com.ivandsky.puzzlebox.game.RecordStats
+import com.ivandsky.puzzlebox.game.today
+import com.ivandsky.puzzlebox.gameui.GamePlayRegistry
+import com.ivandsky.puzzlebox.gameui.PlayLayout
+import com.ivandsky.puzzlebox.model.GameId
+import com.ivandsky.puzzlebox.model.PuzzleKey
+import com.ivandsky.puzzlebox.navigation.NavigationState
+import com.ivandsky.puzzlebox.navigation.Navigator
+import com.ivandsky.puzzlebox.play.FakeController
+import com.ivandsky.puzzlebox.play.FakeGames
+import com.ivandsky.puzzlebox.play.PlaySessionStore
+import com.ivandsky.puzzlebox.play.api.GameKey
+import com.ivandsky.puzzlebox.play.api.ResultKey
+import com.ivandsky.puzzlebox.play.di.playModule
+import com.ivandsky.puzzlebox.play.domain.FinishLeg
+import com.ivandsky.puzzlebox.play.domain.ListCommunityPuzzles
+import com.ivandsky.puzzlebox.play.domain.ObserveResultInsights
+import com.ivandsky.puzzlebox.play.domain.nextthing.ObserveResultNextThing
+import com.ivandsky.puzzlebox.play.flags.PlayFlag
+import com.ivandsky.puzzlebox.play.friend.dismissedGoogleSignIn
+import com.ivandsky.puzzlebox.play.hubOffFriendDay
+import com.ivandsky.puzzlebox.play.loadSolveReplay
+import com.ivandsky.puzzlebox.testing.calendar.FakeGameCalendar
+import com.ivandsky.puzzlebox.testing.cloud.FakeCloudSync
+import com.ivandsky.puzzlebox.testing.flags.FakeReleaseFlags
+import com.ivandsky.puzzlebox.testing.game.TestGames
+import com.ivandsky.puzzlebox.testing.repository.FakeCompletionRepository
+import com.ivandsky.puzzlebox.testing.repository.FakeCustomBoardRepository
+import com.ivandsky.puzzlebox.testing.repository.FakeDailyRepository
+import com.ivandsky.puzzlebox.testing.repository.FakeHiddenPuzzles
+import com.ivandsky.puzzlebox.testing.repository.FakeIdentityService
+import com.ivandsky.puzzlebox.testing.repository.FakeLeaderboardRepository
+import com.ivandsky.puzzlebox.testing.repository.FakeMatchRepository
+import com.ivandsky.puzzlebox.testing.repository.FakeMatchResultOutbox
+import com.ivandsky.puzzlebox.testing.repository.FakeReceivedPuzzleRepository
+import com.ivandsky.puzzlebox.testing.repository.FakeSavedPlayRepository
+import com.ivandsky.puzzlebox.testing.repository.FakeSelfMatchRepository
+import com.ivandsky.puzzlebox.testing.repository.FakeSharedPuzzleRepository
+import com.ivandsky.puzzlebox.testing.repository.FakeUserPreferencesRepository
+import com.ivandsky.puzzlebox.testing.repository.FakeVisibilityRepository
+import java.time.Instant
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.koin.core.KoinApplication
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class ResultPickerRouteTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val alpha = TestGames.alpha
+    private val beta = TestGames.beta
+    private val gamma = GameId("gamma")
+    private val day = TestGames.definition(alpha).cadence.today()
+    private val fakes = FakeGames(listOf(alpha, beta, gamma))
+    private val daily = FakeDailyRepository().apply {
+        listOf(alpha, beta, gamma).forEach { game ->
+            setToday(game, TestGames.puzzle(game))
+            setHistory(game, listOf(DailyEntry(game, day, 7, "${game.value}/v1", 0L)))
+        }
+    }
+    private val betaTime = 70_000L
+    private val completions = FakeCompletionRepository().apply {
+        setRecords(listOf(CompletionRecord(TestGames.Ref(beta, PuzzleKey.Daily(day, 7)), betaTime, 0, RecordStats(1, "{}"), isRecord = true)))
+    }
+    private val result = ResultKey(alpha.value, day.toString(), FakeController.TIME_MS, 0)
+    private val navigator = Navigator(NavigationState(RootKey, listOf(listOf(RootKey, result))))
+    private var koin: KoinApplication? = null
+
+    @After
+    fun tearDown() {
+        stopKoin() // close() alone leaves the JVM-global context registered for later tests
+    }
+
+    private fun showResult(vararg flags: ReleaseFlagKey) {
+        stopKoin() // tests share the JVM-global Koin context
+        koin = startGraph(FakeReleaseFlags(*flags))
+        val store = koin!!.koin.get<PlaySessionStore>()
+        composeRule.runOnIdle { store.open(GameKey(alpha.value, day.toString())) }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { fakes[alpha].latest.win() }
+        composeRule.waitForIdle()
+        composeRule.setContent {
+            PuzzleBoxTheme(darkTheme = false) {
+                NavDisplay(
+                    backStack = navigator.state.currentStack,
+                    onBack = { navigator.pop() },
+                    entryProvider = entryProvider {
+                        entry<RootKey> { Text("root", Modifier.testTag("root")) }
+                        playEntry(navigator, PlayLayout.SinglePane, onOpenRanks = { _, _ -> }, onMakeOne = {})
+                        resultEntry(navigator, onOpenRanks = { _, _ -> })
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun tapCell(game: GameId) {
+        val tag = "result.picker.cell.${game.value}"
+        composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag(tag).performScrollTo().performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `tapping an unsolved cell replaces the result with that game`() {
+        showResult(PlayFlag.NextGamePicker)
+
+        tapCell(gamma)
+
+        assertEquals(listOf(RootKey, GameKey(gamma.value)), navigator.state.currentStack)
+        composeRule.onNodeWithTag("fake.board").assertExists()
+    }
+
+    @Test
+    fun `tapping a solved cell replaces the result with that game's own result`() {
+        showResult(PlayFlag.NextGamePicker)
+
+        tapCell(beta)
+
+        assertEquals(listOf(RootKey, ResultKey(beta.value, day.toString(), betaTime, 0)), navigator.state.currentStack)
+    }
+
+    @Test
+    fun `back from a picked game returns to where the result was opened from`() {
+        showResult(PlayFlag.NextGamePicker)
+        tapCell(gamma)
+
+        composeRule.runOnIdle { (composeRule as AndroidComposeTestRule<*, *>).activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<NavKey>(RootKey), navigator.state.currentStack)
+        composeRule.onNodeWithTag("root").assertExists()
+    }
+
+    @Test
+    fun `with the flag off the result keeps its Next button and shows no picker`() {
+        showResult()
+
+        composeRule.onNodeWithTag("result.picker").assertDoesNotExist()
+        composeRule.onNodeWithTag("result.next").assertExists()
+    }
+
+    private fun startGraph(flags: ReleaseFlags): KoinApplication = startKoin {
+        modules(
+            commonModule,
+            module {
+                single<GameRegistry> { fakes.games }
+                single<GamePlayRegistry> { fakes.registry }
+                single<DailyRepository> { daily }
+                single<CompletionRepository> { completions }
+                single<SavedPlayRepository> { FakeSavedPlayRepository() }
+                single<ReceivedPuzzleRepository> { FakeReceivedPuzzleRepository() }
+                single<SharedPuzzleRepository> { FakeSharedPuzzleRepository() }
+                single<MatchRepository> { FakeMatchRepository() }
+                single<GameCalendar> { FakeGameCalendar(day) }
+                single { SyncTodayPuzzles(get(), get(), get()) }
+                factory { ObserveTodaySet(get(), get(), get(), get(), get(), get()) }
+                factory { ObserveGameHistory(get(), get(), get()) }
+                factory { GetPuzzleDay(get()) }
+                factory { ComputeStreak(get()) }
+                factory { ObserveGameStats(get(), get(), get()) }
+                factory { GetNextRollover(get()) }
+                single<ReleaseFlags> { flags }
+                factory { loadSolveReplay(get(), get(), get()) }
+                single<IdentityService> { FakeIdentityService() }
+                single<LeaderboardRepository> { FakeLeaderboardRepository() }
+                single<HiddenPuzzles> { FakeHiddenPuzzles() }
+                single<UserPreferencesRepository> { FakeUserPreferencesRepository() }
+                single<VisibilityRepository> { FakeVisibilityRepository() }
+                single { SubmitStatusTracker() }
+                single { dismissedGoogleSignIn }
+                single<CustomBoardRepository> { FakeCustomBoardRepository() }
+                factory { ObserveLeaderboard(get(), get(), get(), get()) }
+                factory { ObserveResultRank(get(), get(), friendDay = null) }
+                factory { ObserveFriendUids(get(), get()) }
+            },
+            module { single<CloudSync> { FakeCloudSync() } },
+            playModule,
+            module {
+                factory { FinishLeg(FakeMatchResultOutbox(), FakeSelfMatchRepository(), FakeIdentityService()) { Instant.EPOCH } }
+                factory { ObserveResultInsights(get(), get(), get(), get()) }
+                factory {
+                    ObserveResultNextThing(
+                        registry = get(), identity = get(), history = get(), todaySet = get(), friendPuzzles = get(),
+                        friendUids = get(), leaderboard = get(), visibility = get(), computeStreak = get(),
+                        puzzleDay = get(), nextRollover = get(), communityPuzzles = ListCommunityPuzzles(get(), get(), get()) { 0L },
+                    )
+                }
+            },
+            hubOffFriendDay,
+        )
+    }
+
+    private data object RootKey : NavKey
+}
