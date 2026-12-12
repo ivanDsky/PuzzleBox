@@ -2,10 +2,10 @@ package com.ivandsky.puzzlebox.resultui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -27,8 +27,8 @@ internal fun resultTitle(game: String, number: Int?, practice: Boolean): String 
  * `result.done`, and one tag and one copy for each other next thing; once every daily is solved the [ResultCountdown]
  * to [rolloverAt] stands in its place). Under it, Share (tag `result.share`) and, unless [onPlayAgain] is null,
  * Play again (`result.playAgain`) share a row as labelled pills: Share keeps its own width and Play again takes the
- * rest, so both labels hold one line on a 360 dp phone. Under the row: "Challenge <name>" (`result.challenge`)
- * when a [challenge] and its [onChallenge] are given.
+ * rest while both labels fit on one line; when they would not (a large font on a 360 dp phone) the two stack, each
+ * full width. Under them: "Challenge <name>" (`result.challenge`) when a [challenge] and its [onChallenge] are given.
  */
 @Composable
 internal fun ResultActions(
@@ -78,10 +78,13 @@ internal fun ResultSecondaryActions(
         )
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            // Share keeps its own width; Play again takes the rest, so both labels fit a phone row.
-            shareButton(if (onPlayAgain == null) Modifier.weight(1f) else Modifier)
-            onPlayAgain?.let { playAgainButton(Modifier.weight(1f), it) }
+        if (onPlayAgain == null) {
+            shareButton(Modifier.fillMaxWidth())
+        } else {
+            ShareAndPlayAgainRow(Modifier.fillMaxWidth()) {
+                shareButton(Modifier)
+                playAgainButton(Modifier, onPlayAgain)
+            }
         }
         if (challenge != null && onChallenge != null) {
             SecondaryButton(
@@ -89,6 +92,38 @@ internal fun ResultSecondaryActions(
                 onClick = onChallenge,
                 modifier = Modifier.fillMaxWidth().testTag("result.challenge"),
             )
+        }
+    }
+}
+
+/**
+ * Share and Play again side by side while both labels fit on one line (Share keeps its own width, Play again takes
+ * the rest); otherwise stacked, each as wide as the row, so no label is ever cut.
+ */
+@Composable
+private fun ShareAndPlayAgainRow(modifier: Modifier, content: @Composable () -> Unit) {
+    val gap = Spacing.sm
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val gapPx = gap.roundToPx()
+        val (share, again) = measurables
+        val shareWidth = share.maxIntrinsicWidth(constraints.maxHeight)
+        val againWidth = again.maxIntrinsicWidth(constraints.maxHeight)
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val stacked = shareWidth + gapPx + againWidth > constraints.maxWidth
+        val sharePlaceable = share.measure(if (stacked) loose.copy(minWidth = constraints.maxWidth) else loose)
+        val againPlaceable = again.measure(
+            loose.copy(minWidth = if (stacked) constraints.maxWidth else constraints.maxWidth - sharePlaceable.width - gapPx),
+        )
+        if (stacked) {
+            layout(constraints.maxWidth, sharePlaceable.height + gapPx + againPlaceable.height) {
+                sharePlaceable.placeRelative(0, 0)
+                againPlaceable.placeRelative(0, sharePlaceable.height + gapPx)
+            }
+        } else {
+            layout(constraints.maxWidth, maxOf(sharePlaceable.height, againPlaceable.height)) {
+                sharePlaceable.placeRelative(0, 0)
+                againPlaceable.placeRelative(sharePlaceable.width + gapPx, 0)
+            }
         }
     }
 }
