@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Derives the [ResultRank] of the signed-in player on [game]'s board for [day] from
- * [ObserveLeaderboard]. Entries already come sorted by the board's order, so the player's
- * list position is the rank; the player is matched by identity uid. Posts nothing.
+ * [ObserveLeaderboard]. Entries already come sorted by the board's order; the rank is 1
+ * plus the entries strictly ahead of the player, so equal scores share a place; the player is matched by identity uid. Posts nothing.
  *
  * With [connections] (a day's LinkedIn view, read from the phone only) the rank also carries the player's place among
  * the PuzzleBox entries and the connections with a time, ranked by the game's own order. While that view says the
@@ -65,7 +65,10 @@ class ObserveResultRank(
         // In Friends the place already counts the connections, so there is no second place to carry.
         if (friends != null) return friends.standing(entries, signedIn.identity, order)?.let { ranked(it.place, it.count, null, amongFriends = true) } ?: ResultRank.Hidden
         val index = entries.indexOfFirst { it.uid == uid }
-        return if (index < 0) ResultRank.Hidden else ranked(index + 1, entries.size, withConnections(entries, index, view, order.comparator))
+        if (index < 0) return ResultRank.Hidden
+        val mine = entries[index].score()
+        val place = 1 + entries.count { order.comparator.compare(it.score(), mine) < 0 }
+        return ranked(place, entries.size, withConnections(entries, index, view, order.comparator))
     }
 
     private fun ranked(position: Int, count: Int, withConnections: ResultRank.WithConnections?, amongFriends: Boolean = false) = ResultRank.Ranked(

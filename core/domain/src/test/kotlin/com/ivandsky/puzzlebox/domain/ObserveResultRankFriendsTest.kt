@@ -127,6 +127,19 @@ class ObserveResultRankFriendsTest {
     }
 
     @Test
+    fun `Friends shares the place of a connection in the player's whole second`() = runTest {
+        befriend("b")
+        connection(seconds = 83)
+        val board = FakeLeaderboardRepository(
+            mapOf(LeaderboardRef("tango", day) to listOf(entry("b", 40), LeaderboardEntry("me", "me", "tango/2026-11-07/12", 83_450L, 0, 1_700_000_000_000))),
+        )
+        rank(setting(), board).test {
+            assertEquals(ResultRank.Ranked(position = 2, count = 3, topPercent = 67, amongFriends = true), lastRanked())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `Global ranks on the whole board and a switch to Friends re-ranks`() = runTest {
         befriend("b")
         preferences.setRanksFriendsDefault(false)

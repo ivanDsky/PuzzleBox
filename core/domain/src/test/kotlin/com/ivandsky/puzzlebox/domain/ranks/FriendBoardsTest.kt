@@ -118,12 +118,12 @@ class FriendBoardsTest {
     @Test
     fun `an entry point reports the viewer's place on the hub's Friends day board`() = runTest {
         // Strangers first and third; a connection between Bea and the viewer, and one whose time is hidden.
-        val entries = listOf(entry("sam", zip, 10), entry("bea", zip, 20), entry("tom", zip, 30), entry("ann", zip, 40), entry("cy", zip, 50))
+        val entries = listOf(entry("sam", zip, 10_000), entry("bea", zip, 20_000), entry("tom", zip, 30_000), entry("ann", zip, 40_000), entry("cy", zip, 50_000))
         val connections = LinkedInDayView(
             LinkedInDayStatus.Idle,
             LinkedInBoardView.Shown(
                 listOf(
-                    LinkedInGhost("ref-dee", "Dee", 25, hintFree = true, flawless = false),
+                    LinkedInGhost("ref-dee", "Dee", 25_000, hintFree = true, flawless = false),
                     LinkedInGhost("ref-eve", "Eve", null, hintFree = true, flawless = false),
                 ),
             ),

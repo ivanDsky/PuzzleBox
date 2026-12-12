@@ -76,6 +76,24 @@ class ConnectionBoardsTest {
         assertEquals(FriendDay.Standing(place = 1, count = 2), standing)
     }
 
+    @Test
+    fun `a connection and a friend in the same whole second share a rank on the Friends board`() {
+        val page = BoardPage(listOf(zed, entry("bea", "Bea", 83_450)), 2)
+
+        val ranked = rankFriendBoard(board, page, RankOrder.TimeThenHints, setOf("u1", "bea", "zed"), day(imported = null, linkedIn("ref-cy", "Cy", 83_000)), ann)
+
+        assertEquals(listOf("zed" to 1, "bea" to 2, connectionUid("ref-cy") to 2), ranked.rows.map { it.entry.uid to it.rank })
+    }
+
+    @Test
+    fun `a PuzzleBox-only Friends board keeps ranking by the millisecond`() {
+        val page = BoardPage(listOf(entry("bea", "Bea", 83_450), entry("zed", "Zed", 83_900)), 2)
+
+        val ranked = rankFriendBoard(board, page, RankOrder.TimeThenHints, setOf("u1", "bea", "zed"), connections = null, ann)
+
+        assertEquals(listOf("bea" to 1, "zed" to 2), ranked.rows.map { it.entry.uid to it.rank })
+    }
+
     private val nextDay = LeaderboardRef("tango", LocalDate.of(2026, 11, 15))
     private val players = setOf("u1", "bea", "cy")
 

@@ -163,6 +163,30 @@ class ObserveResultRankTest {
     }
 
     @Test
+    fun `a connection in the player's whole second shares the combined place`() = runTest {
+        val repo = FakeLeaderboardRepository(
+            mapOf(board to listOf(entry("a", 30), LeaderboardEntry("me", "me", "tango/2026-11-07/12", 83_450L, 0, 1_700_000_000_000))),
+        )
+        connections(ghost(1, 83))
+        rank(me, repo, withConnections = true).test {
+            assertEquals(ResultRank.WithConnections(position = 2, count = 3), nextRanked().withConnections)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `players with exactly equal scores share the PuzzleBox place`() = runTest {
+        val repo = FakeLeaderboardRepository(
+            mapOf(board to listOf(entry("a", 30), entry("b", 50), entry("me", 50), entry("c", 60))),
+        )
+        rank(me, repo).test {
+            assertEquals(ResultRank.Hidden, awaitItem())
+            assertEquals(ResultRank.Ranked(position = 2, count = 4, topPercent = 50), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `a hinted connection is behind a hint free player at the same time but ahead with a faster one`() = runTest {
         connections(ghost(1, 50, hintFree = false), ghost(2, 40, hintFree = false))
         rank(me, fourPlayers, withConnections = true).test {

@@ -28,6 +28,20 @@ class CombinedRankingTest {
     }
 
     @Test
+    fun `a row and a ghost in the same whole second share a place`() {
+        val slots = rankCombined(listOf(BestScore(83_450, 0)), listOf(BestScore(83_000, 0)), timeFirst)
+
+        assertEquals(listOf("row0=1", "ghost0=1"), labels(slots))
+    }
+
+    @Test
+    fun `rows in the same whole second as a ghost share its place and the next place skips past them`() {
+        val slots = rankCombined(listOf(BestScore(83_100, 0), BestScore(83_900, 0), BestScore(84_000, 0)), listOf(BestScore(83_000, 0)), timeFirst)
+
+        assertEquals(listOf("row0=1", "row1=1", "ghost0=1", "row2=4"), labels(slots))
+    }
+
+    @Test
     fun `a hinted ghost is behind a hint free one at the same time`() {
         val slots = rankCombined(emptyList(), listOf(score(60, hints = 1), score(60)), timeFirst)
 
