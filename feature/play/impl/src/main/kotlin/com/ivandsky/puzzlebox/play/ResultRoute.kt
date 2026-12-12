@@ -73,7 +73,6 @@ fun ResultRoute(
     onChallenge: (DuelPrefill) -> Unit = {},
     onOpenDay: (GameId, LocalDate) -> Unit = { _, _ -> },
     onOpenPuzzle: (ShareCode) -> Unit = {},
-    pickerOn: Boolean = false,
     onPick: (GameId) -> Unit = onNext,
     modifier: Modifier = Modifier,
 ) {
@@ -110,7 +109,7 @@ fun ResultRoute(
                 }
             },
         )
-        HeroPage(key, viewModel, state, primary, next, onPrimary, onShare, onPlayAgain, context, onOpenReplay, onOpenRanks, challenge, pickerOn, onPick)
+        HeroPage(key, viewModel, state, primary, next, onPrimary, onShare, onPlayAgain, context, onOpenReplay, onOpenRanks, challenge, onPick)
     }
 }
 
@@ -133,7 +132,6 @@ private fun ColumnScope.HeroPage(
     onOpenReplay: (ReplayKey) -> Unit,
     onOpenRanks: (GameId, LocalDate?) -> Unit,
     onChallenge: (ResultPrimaryAction.ChallengeFriend) -> Unit,
-    pickerOn: Boolean,
     onPick: (GameId) -> Unit,
 ) {
     val insights by viewModel.heroInsights.collectAsStateWithLifecycle()
@@ -175,7 +173,7 @@ private fun ColumnScope.HeroPage(
         onRetryWrite = viewModel::retryRecordWrite.takeIf { state.writeFailed },
         chip = chip,
         actions = {
-            if (pickerOn && !viewModel.playAgain && !state.practice) {
+            if (!viewModel.playAgain && !state.practice) {
                 val picker by viewModel.picker.collectAsStateWithLifecycle()
                 CompositionLocalProvider(LocalResultPickerBrands provides koinInject<GamePlayRegistry>()::brandOf) {
                     ResultPickerActions(

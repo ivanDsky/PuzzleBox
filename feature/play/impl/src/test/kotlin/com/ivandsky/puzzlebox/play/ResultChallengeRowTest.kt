@@ -140,7 +140,7 @@ class ResultChallengeRowTest {
         composeRule.runOnIdle { fakes[alpha].latest.win() }
 
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("result.challenge").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithTag("result.next").assertExists()
+        composeRule.onNodeWithTag("result.picker").assertExists()
         composeRule.onNodeWithTag("result.challenge").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(DuelPrefill("ann", "ann", alpha), challenged) }
     }

@@ -12,9 +12,9 @@ class WhatsNewBundledTest {
     private val releases = WhatsNewParser.parse(File("src/main/assets/whats_new.txt").readText())
 
     @Test
-    fun `the bundled file holds twenty-two releases, newest is 0_42_0`() {
-        assertEquals(22, releases.size)
-        assertEquals("0.42.0", releases.first().version)
+    fun `the bundled file holds twenty-three releases, newest is 0_42_1`() {
+        assertEquals(23, releases.size)
+        assertEquals("0.42.1", releases.first().version)
     }
 
     @Test

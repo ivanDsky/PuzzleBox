@@ -17,7 +17,6 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.ivandsky.puzzlebox.common.di.commonModule
-import com.ivandsky.puzzlebox.common.flags.ReleaseFlagKey
 import com.ivandsky.puzzlebox.common.flags.ReleaseFlags
 import com.ivandsky.puzzlebox.data.calendar.GameCalendar
 import com.ivandsky.puzzlebox.data.cloud.CloudSync
@@ -70,7 +69,6 @@ import com.ivandsky.puzzlebox.play.domain.FinishLeg
 import com.ivandsky.puzzlebox.play.domain.ListCommunityPuzzles
 import com.ivandsky.puzzlebox.play.domain.ObserveResultInsights
 import com.ivandsky.puzzlebox.play.domain.nextthing.ObserveResultNextThing
-import com.ivandsky.puzzlebox.play.flags.PlayFlag
 import com.ivandsky.puzzlebox.play.friend.dismissedGoogleSignIn
 import com.ivandsky.puzzlebox.play.hubOffFriendDay
 import com.ivandsky.puzzlebox.play.loadSolveReplay
@@ -130,7 +128,7 @@ class ResultPickerRouteTest {
         setRecords(listOf(CompletionRecord(TestGames.Ref(beta, PuzzleKey.Daily(day, 7)), betaTime, 0, RecordStats(1, "{}"), isRecord = true)))
     }
     private val result = ResultKey(alpha.value, day.toString(), FakeController.TIME_MS, 0)
-    private val navigator = Navigator(NavigationState(RootKey, listOf(listOf(RootKey, result))))
+    private var navigator = navigatorOn(result)
     private var koin: KoinApplication? = null
 
     @After
@@ -141,9 +139,12 @@ class ResultPickerRouteTest {
     private val slots = mapOf(alpha to AccentSlot.Orange, beta to AccentSlot.Violet, gamma to AccentSlot.Teal)
     private val accents = mutableMapOf<GameId, Color>()
 
-    private fun showResult(vararg flags: ReleaseFlagKey) {
+    private fun navigatorOn(key: ResultKey) = Navigator(NavigationState(RootKey, listOf(listOf(RootKey, key))))
+
+    private fun showResult(key: ResultKey = result) {
         stopKoin() // tests share the JVM-global Koin context
-        koin = startGraph(FakeReleaseFlags(*flags))
+        navigator = navigatorOn(key)
+        koin = startGraph(FakeReleaseFlags())
         val store = koin!!.koin.get<PlaySessionStore>()
         composeRule.runOnIdle { store.open(GameKey(alpha.value, day.toString())) }
         composeRule.waitForIdle()
@@ -175,7 +176,7 @@ class ResultPickerRouteTest {
 
     @Test
     fun `tapping an unsolved cell replaces the result with that game`() {
-        showResult(PlayFlag.NextGamePicker)
+        showResult()
 
         tapCell(gamma)
 
@@ -186,7 +187,7 @@ class ResultPickerRouteTest {
     @Test
     fun `each picker cell wears its own game's brand colour`() {
         slots.forEach { (id, slot) -> fakes[id].brand = GameBrand(slot, GameGlyphs.Tango) }
-        showResult(PlayFlag.NextGamePicker)
+        showResult()
         val others = listOf(beta, gamma)
         others.forEach { id ->
             val tag = "result.picker.cell.${id.value}"
@@ -201,7 +202,7 @@ class ResultPickerRouteTest {
 
     @Test
     fun `tapping a solved cell replaces the result with that game's own result`() {
-        showResult(PlayFlag.NextGamePicker)
+        showResult()
 
         tapCell(beta)
 
@@ -210,7 +211,7 @@ class ResultPickerRouteTest {
 
     @Test
     fun `back from a picked game returns to where the result was opened from`() {
-        showResult(PlayFlag.NextGamePicker)
+        showResult()
         tapCell(gamma)
 
         composeRule.runOnIdle { (composeRule as AndroidComposeTestRule<*, *>).activity.onBackPressedDispatcher.onBackPressed() }
@@ -221,11 +222,32 @@ class ResultPickerRouteTest {
     }
 
     @Test
-    fun `with the flag off the result keeps its Next button and shows no picker`() {
+    fun `today's counted result shows the picker and no Next button`() {
         showResult()
 
+        composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodesWithTag("result.picker").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("result.next").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a practice result keeps its Next button and shows no picker`() {
+        daily.setHistory(alpha, listOf(DailyEntry(alpha, day, null, "${alpha.value}/v1", 0L)))
+
+        showResult()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodesWithTag("result.next").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("result.picker").assertDoesNotExist()
-        composeRule.onNodeWithTag("result.next").assertExists()
+    }
+
+    @Test
+    fun `a past day's result shows no picker`() {
+        val past = day.minusDays(1)
+        daily.setHistory(alpha, listOf(DailyEntry(alpha, day, 7, "${alpha.value}/v1", 0L), DailyEntry(alpha, past, 6, "${alpha.value}/v1", 0L)))
+
+        showResult(ResultKey(alpha.value, past.toString(), FakeController.TIME_MS, 0))
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodesWithTag("result.done").fetchSemanticsNodes().isNotEmpty() || composeRule.onAllNodesWithTag("result.next").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag("result.picker").assertDoesNotExist()
     }
 
     private fun startGraph(flags: ReleaseFlags): KoinApplication = startKoin {

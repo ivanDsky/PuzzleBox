@@ -1,6 +1,6 @@
 package com.ivandsky.puzzlebox.app.e2e
 
-import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -107,31 +107,35 @@ class PlayFlowE2ETest {
     }
 
     @Test
-    fun `N7 SC10 Next names Tango and replaces the result with its game`() = shellRobot(playHub) {
+    fun `N7 SC10 the picker offers Tango and tapping it replaces the result with its game`() = shellRobot(playHub, graph = countedGraph()) {
         solveZipFromHub()
-        awaitTag(NEXT)
-        rule.onNodeWithTag(NEXT).assertTextEquals("Next: Tango")
+        awaitTag(PICKER)
+        awaitTag(pickerCell(TANGO))
+        rule.onNodeWithTag(pickerCell(TANGO)).assertTextContains("Tango", substring = true)
 
-        tap(NEXT)
+        tap(pickerCell(TANGO))
 
         assertState(stacks(tab = PlayKey, play = listOf(PlayKey, GameKey(TANGO))))
         assertRoute(GAME)
     }
 
     @Test
-    fun `SC10 Next skips a solved daily`() = shellRobot(playHub, graph = solvedGraph(tangoRecord())) {
+    fun `SC10 the picker shows a solved daily as solved and opens the next one`() = shellRobot(playHub, graph = solvedGraph(tangoRecord())) {
         solveZipFromHub()
-        awaitTag(NEXT)
-        rule.onNodeWithTag(NEXT).assertTextEquals("Next: Queens")
+        awaitTag(PICKER)
+        awaitTag(pickerCell(TANGO))
+        rule.onNodeWithTag(pickerCell(TANGO)).assertTextContains("Result", substring = true)
+        awaitTag(pickerCell(QUEENS))
+        rule.onNodeWithTag(pickerCell(QUEENS)).assertTextContains("Queens", substring = true)
 
-        tap(NEXT)
+        tap(pickerCell(QUEENS))
 
         assertState(stacks(tab = PlayKey, play = listOf(PlayKey, GameKey(QUEENS))))
         assertRoute(GAME)
     }
 
     @Test
-    fun `SC10 all solved shows the countdown instead of Next`() = shellRobot(playHub, graph = solvedOthersGraph()) {
+    fun `SC10 all solved shows the countdown and no Next button`() = shellRobot(playHub, graph = solvedOthersGraph()) {
         solveZipFromHub()
 
         awaitTag(ALL_DONE)
@@ -216,7 +220,12 @@ class PlayFlowE2ETest {
         record(StrandsPuzzleRef(PuzzleKey.Daily(E2E_TODAY, StrandsNumber.of(E2E_TODAY)))),
     )
 
-    private fun solvedGraph(vararg records: CompletionRecord) = E2eKoinGraph(E2E_TODAY).apply {
+    /** Today's Zip is a numbered edition, so its solve is a counted result (the picker), not a practice one. */
+    private fun countedGraph() = E2eKoinGraph(E2E_TODAY).apply {
+        daily.setHistory(ZipDefinition.id, listOf(ZipPlayFixture.entry(E2E_TODAY)))
+    }
+
+    private fun solvedGraph(vararg records: CompletionRecord) = countedGraph().apply {
         this.records.setRecords(records.toList())
     }
 
@@ -237,6 +246,8 @@ class PlayFlowE2ETest {
         history: List<NavKey> = listOf(HistoryRootKey),
     ) = NavigationState(tab = tab, stacks = listOf(home, play, community, history))
 
+    private fun pickerCell(game: String) = "result.picker.cell.$game"
+
     private val playHub = stacks(tab = PlayKey)
     private val inZip = stacks(tab = PlayKey, play = listOf(PlayKey, GameKey(ZIP)))
     private val todaySlot = PlaySlot.Daily(ZipDefinition.id, E2E_TODAY)
@@ -247,6 +258,7 @@ class PlayFlowE2ETest {
         const val GAME = "route.game"
         const val RESULT = "route.result"
         const val NEXT = "result.next"
+        const val PICKER = "result.picker"
         const val UP = "result.up"
         const val PLAY_AGAIN = "result.playAgain"
         const val ALL_DONE = "result.all_done"
