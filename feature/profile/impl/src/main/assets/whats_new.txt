@@ -2,6 +2,10 @@
 # A release adds its entry at the top in the same commit as its version bump.
 # "## <version> <date>" starts a release; "- " starts a note; "#" lines are comments.
 
+## 0.42.1 2026-12-12
+- After a game, the result page now shows the other games as a list with each game's icon, so picking what to play next takes one tap.
+- Share and Play again fit on small phones with large text.
+
 ## 0.42.0 2026-11-23
 - Community is now a shelves home: the newest puzzles, a spotlight and a shelf per game, with Friends and Your puzzles one tap away and See all pages that search and filter.
 - A round New puzzle button floats over Community, so making a puzzle is always one tap away.
