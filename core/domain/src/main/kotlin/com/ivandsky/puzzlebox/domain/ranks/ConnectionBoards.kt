@@ -54,10 +54,10 @@ fun List<BoardLoad.Loaded>.withConnectionsAsFriends(viewerUid: String?): List<Bo
  * with a time is one more entry under its [connectionUid]; a hidden time takes no place and is not counted; a
  * connection named like an entry is that same player, so the entry takes the connection's time and the connection is
  * not added. Every time is floored to whole seconds, LinkedIn's resolution, so a connection and a friend of the same
- * second share a rank. The [viewer]'s own import replaces their time on their entry, and is their entry when they have none: a
- * day they played only on LinkedIn counts for them as a connection's does ([withOwnImport]). Entries come first, so on
- * a tie the PuzzleBox entry is listed before the connection. Internal: a board takes connections only as a step of
- * [friendBoard], after it is narrowed to the friends.
+ * second share a rank. The [viewer]'s own import replaces their time on their entry, and is their entry when they
+ * have none: a day they played only on LinkedIn counts for them as a connection's does ([withOwnImport]). Entries
+ * come first, so on a tie the PuzzleBox entry is listed before the connection. Internal: a board takes connections
+ * only as a step of [friendBoard], after it is narrowed to the friends.
  */
 internal fun BoardPage.withConnections(day: LinkedInDayView, viewer: Identity?): BoardPage {
     val board = withOwnImport(day, viewer)

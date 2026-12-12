@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Derives the [ResultRank] of the signed-in player on [game]'s board for [day] from
- * [ObserveLeaderboard]. Entries already come sorted by the board's order; the rank is 1
- * plus the entries strictly ahead of the player, so equal scores share a place; the player is matched by identity uid. Posts nothing.
+ * [ObserveLeaderboard]. Entries already come sorted by the board's order; the rank is 1 plus the entries strictly
+ * ahead of the player, so equal scores share a place. The player is matched by identity uid. Posts nothing.
  *
  * With [connections] (a day's LinkedIn view, read from the phone only) the rank also carries the player's place among
  * the PuzzleBox entries and the connections with a time, ranked by the game's own order. While that view says the
