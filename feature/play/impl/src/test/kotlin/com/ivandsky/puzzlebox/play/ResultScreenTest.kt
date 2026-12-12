@@ -1,6 +1,7 @@
 package com.ivandsky.puzzlebox.play
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -185,7 +186,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `result route draws the hero page and hands back Up and Next`() {
+    fun `result route draws the hero page and hands back Up and the picked game`() {
         val koin = startGraph(FakeGames(listOf(game, TestGames.beta)), FakeDailyRepository())
         try {
             var next: GameId? = null
@@ -207,7 +208,7 @@ class ResultScreenTest {
 
             composeRule.onNodeWithTag("result.up").performClick()
             composeRule.runOnIdle { assertEquals(1, done) }
-            composeRule.onNodeWithTag("result.next").performClick()
+            tapPickerCell(TestGames.beta)
             composeRule.runOnIdle { assertEquals(TestGames.beta, next) }
         } finally {
             koin.close()
@@ -308,7 +309,7 @@ class ResultScreenTest {
     }
 
     @Test
-    fun `today's result route hands next the next unsolved game`() {
+    fun `today's result route hands next the game picked from the picker`() {
         val koin = startGraph(FakeGames(listOf(game, TestGames.beta)), FakeDailyRepository())
         try {
             var next: GameId? = null
@@ -324,7 +325,7 @@ class ResultScreenTest {
                     )
                 }
             }
-            composeRule.onNodeWithTag("result.next").performClick()
+            tapPickerCell(TestGames.beta)
             composeRule.runOnIdle { assertEquals(TestGames.beta, next) }
         } finally {
             koin.close()
@@ -375,6 +376,13 @@ class ResultScreenTest {
         } finally {
             koin.close()
         }
+    }
+
+    private fun tapPickerCell(game: GameId) {
+        val tag = "result.picker.cell.${game.value}"
+        composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag(tag).performScrollTo().performClick()
+        composeRule.waitForIdle()
     }
 
     private fun startGraph(

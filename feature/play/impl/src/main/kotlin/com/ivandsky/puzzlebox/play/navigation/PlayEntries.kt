@@ -1,10 +1,8 @@
 package com.ivandsky.puzzlebox.play.navigation
 
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import com.ivandsky.puzzlebox.common.flags.ReleaseFlags
 import com.ivandsky.puzzlebox.gameui.PlayLayout
 import com.ivandsky.puzzlebox.model.GameId
 import com.ivandsky.puzzlebox.navigation.Navigator
@@ -29,7 +27,6 @@ import com.ivandsky.puzzlebox.play.api.PlayKey
 import com.ivandsky.puzzlebox.play.api.ReplayCompareKey
 import com.ivandsky.puzzlebox.play.api.ReplayKey
 import com.ivandsky.puzzlebox.play.api.ResultKey
-import com.ivandsky.puzzlebox.play.flags.PlayFlag
 import com.ivandsky.puzzlebox.play.friend.CustomResultRoute
 import com.ivandsky.puzzlebox.play.friend.FriendPuzzleRoute
 import com.ivandsky.puzzlebox.resultui.board.DailyBoardStyle
@@ -162,7 +159,6 @@ fun EntryProviderScope<NavKey>.resultEntry(
 ) {
     entry<ResultKey> { key ->
         val store = koinInject<PlaySessionStore>()
-        val flags by koinInject<ReleaseFlags>().enabled.collectAsStateWithLifecycle()
         ResultRoute(
             key = key,
             onPlayAgain = {
@@ -177,7 +173,6 @@ fun EntryProviderScope<NavKey>.resultEntry(
             onChallenge = onChallenge,
             onOpenDay = { game, day -> navigator.replaceTop(GameKey(game.value, day.toString())) },
             onOpenPuzzle = { code -> navigator.replaceTop(FriendPuzzleKey(code.value)) },
-            pickerOn = PlayFlag.NextGamePicker in flags,
             onPick = { game -> navigator.replaceTop(GameKey(game.value)) },
         )
     }
