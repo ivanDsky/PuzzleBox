@@ -121,6 +121,11 @@ class GameBoardMappingTest {
         loaded(ref(0), entry("lia", 250), entry("max", 260, 1), entry("you", 300), entry("gwen", 330), entry("omar", 340)),
     )
 
+    /** [lateBoard] at whole seconds, the resolution a LinkedIn day is ranked at. */
+    private val lateBoardInSeconds = boards(
+        loaded(ref(0), entry("lia", 250_000), entry("max", 260_000, 1), entry("you", 300_000), entry("gwen", 330_000), entry("omar", 340_000)),
+    )
+
     /** The card of [boards] as Nora sees it with a solve of [timeMs] whose day is [inWindow] or not. */
     private fun noraCard(timeMs: Long, inWindow: Boolean = false, boards: RankWindowBoards = lateBoard): List<DailyBoardRowModel> {
         val row = boards.unofficialRow(ZIP, RankOrder.TimeThenHints, nora, listOf(historyRow(timeMs))) { inWindow }
@@ -258,9 +263,9 @@ class GameBoardMappingTest {
 
     @Test
     fun `the unofficial row stays out of the ghost ranking and takes no place from anyone`() {
-        val day = friendsDay(lateBoard, setOf("lia", "max", "you", "gwen", "omar"), "nora", listOf(connection("Cal", 255)))
+        val day = friendsDay(lateBoardInSeconds, setOf("lia", "max", "you", "gwen", "omar"), "nora", listOf(connection("Cal", 255_000)))
         val base = day.plain.toGameBoardState(ZIP, RankOrder.TimeThenHints, Window.Day, "nora")
-        val row = lateBoard.unofficialRow(ZIP, RankOrder.TimeThenHints, nora, listOf(historyRow(255))) { false }
+        val row = lateBoardInSeconds.unofficialRow(ZIP, RankOrder.TimeThenHints, nora, listOf(historyRow(255_000))) { false }
         val slice = RanksBoardSlice("Zip", RankOrder.TimeThenHints, base.withUnofficialRow(row)).inFriends(day, ZIP, "nora")
 
         assertEquals(

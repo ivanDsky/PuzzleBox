@@ -69,6 +69,9 @@ class GamePageRankViewModelTest {
     /** Today's board as these names in order, instead of the one row of the day's own name. */
     private var standings: List<String>? = null
 
+    /** The gap between the rows' times; two seconds leaves a whole second between neighbours for a LinkedIn time to sit in. */
+    private var rowGapMs = 1_000L
+
     /** When set, the board of [past] has not started, so a test sees the state while it loads. */
     private var pastBoardWaits = false
     private val pastBoardReady = MutableSharedFlow<Unit>(replay = 1)
@@ -84,7 +87,7 @@ class GamePageRankViewModelTest {
                 },
             )
             // One second apart in order, so a ghost can be placed between two rows.
-            emit(LeaderboardSnapshot(board, names.mapIndexed { i, name -> entry(name, 10_000L + i * 1_000L) }))
+            emit(LeaderboardSnapshot(board, names.mapIndexed { i, name -> entry(name, 10_000L + i * rowGapMs) }))
         }
 
         override suspend fun fetch(board: LeaderboardRef, order: RankOrder): BoardPage? = error("unused")
@@ -522,8 +525,9 @@ class GamePageRankViewModelTest {
 
     @Test
     fun `the imported LinkedIn time replaces the player's own, so a pinned player moves into the top rows`() {
+        rowGapMs = 2_000L
         standings = listOf("a", "b", "c", "d", "e", "f", "me")
-        days.emit(game, today, dayData(emptyList(), own = imported(10_500L)))
+        days.emit(game, today, dayData(emptyList(), own = imported(11_000L)))
         val model = linkedInModel()
         model.state.launchIn(screen)
         settle()
@@ -541,38 +545,41 @@ class GamePageRankViewModelTest {
 
     @Test
     fun `with no row of this profile, the row named like the owner is the you row at the imported time with the LinkedIn photo`() {
+        rowGapMs = 2_000L
         standings = listOf("a", " owner  name ", "c")
-        days.emit(game, today, dayData(emptyList(), own = imported(10_500L), owner = owner))
+        days.emit(game, today, dayData(emptyList(), own = imported(11_000L), owner = owner))
         val model = linkedInModel()
         model.state.launchIn(screen)
         settle()
 
         val board = model.state.value.board as DailyBoardState.Ranked
         assertEquals(listOf("a" to 1, " owner  name " to 2, "c" to 3), board.lines.orEmpty().map { it.name() to it.place() })
-        assertEquals(10_500L, youOf(board).row.timeMs)
+        assertEquals(11_000L, youOf(board).row.timeMs)
         assertEquals("/cache/owner.jpg", youOf(board).row.photo)
         assertFalse(youOf(board).row.fromLinkedIn)
     }
 
     @Test
     fun `with no row of this profile and no name match the owner's LinkedIn row is added as the you row`() {
+        rowGapMs = 2_000L
         standings = listOf("a", "b")
-        days.emit(game, today, dayData(emptyList(), own = imported(10_500L), owner = owner))
+        days.emit(game, today, dayData(emptyList(), own = imported(11_000L), owner = owner))
         val model = linkedInModel()
         model.state.launchIn(screen)
         settle()
 
         val board = model.state.value.board as DailyBoardState.Ranked
         assertEquals(listOf("a" to 1, "Owner Name" to 2, "b" to 3), board.lines.orEmpty().map { it.name() to it.place() })
-        assertEquals(10_500L, youOf(board).row.timeMs)
+        assertEquals(11_000L, youOf(board).row.timeMs)
         assertEquals("/cache/owner.jpg", youOf(board).row.photo)
         assertTrue(youOf(board).row.fromLinkedIn)
     }
 
     @Test
     fun `a row of this profile stays the you row with the LinkedIn time and photo, and a same-name row is left alone`() {
+        rowGapMs = 2_000L
         standings = listOf("a", "Owner Name", "me")
-        days.emit(game, today, dayData(emptyList(), own = imported(10_500L), owner = owner))
+        days.emit(game, today, dayData(emptyList(), own = imported(11_000L), owner = owner))
         val model = linkedInModel()
         model.state.launchIn(screen)
         settle()
@@ -600,8 +607,9 @@ class GamePageRankViewModelTest {
 
     @Test
     fun `a connection named like a player is that player at the LinkedIn time and is drawn once`() {
+        rowGapMs = 2_000L
         standings = listOf("a", "me", "Bea")
-        days.emit(game, today, dayData(listOf(ghost(" bea ", 5_000L), ghost("Cy", 10_500L))))
+        days.emit(game, today, dayData(listOf(ghost(" bea ", 5_000L), ghost("Cy", 11_000L))))
         val model = linkedInModel()
         model.state.launchIn(screen)
         settle()
