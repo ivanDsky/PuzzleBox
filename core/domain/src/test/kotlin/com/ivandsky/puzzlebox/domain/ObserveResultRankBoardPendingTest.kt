@@ -173,4 +173,19 @@ class ObserveResultRankBoardPendingTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `in Friends a pending flag seen first on the caller's view loads the row before the setting's own read has it`() = runTest {
+        both(pending = false)
+        friendsRank().test {
+            assertEquals(ResultRank.Ranked(1, 1, 100, amongFriends = true), nextMatching { it is ResultRank.Ranked })
+            // Only the view handed to the rank has the pending flag; the setting's collection still holds the old, settled board.
+            day(days, pending = true)
+            assertEquals(ResultRank.Loading, awaitItem())
+            both(pending = false, ghost(1, 20))
+            val fresh = ResultRank.Ranked(2, 2, 100, amongFriends = true)
+            assertEquals(fresh, nextMatching { it == fresh })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }
