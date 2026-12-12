@@ -2,8 +2,11 @@ package com.ivandsky.puzzlebox.domain
 
 /** The Results rank row: where the player stands on today's board, or why there is no row. */
 sealed interface ResultRank {
-    /** Loading, unavailable, or the player's own entry is not posted yet: no row. */
+    /** Board not loaded, unavailable, or the player's own entry is not posted yet: no row. */
     data object Hidden : ResultRank
+
+    /** The player's post made LinkedIn serve a fresh board that is still being read: the row shows loading, not the old place. */
+    data object Loading : ResultRank
 
     /** Signed out: the row offers sign in. */
     data object SignedOut : ResultRank

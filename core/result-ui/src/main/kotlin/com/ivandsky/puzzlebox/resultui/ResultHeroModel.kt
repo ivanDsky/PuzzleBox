@@ -66,6 +66,7 @@ internal data class HeroSpread(
 internal sealed interface HeroRank {
     data class Place(val value: String, val sub: String, val connections: String? = null) : HeroRank
     data class SignIn(val text: String) : HeroRank
+    data object Loading : HeroRank
 }
 
 /**
@@ -217,6 +218,7 @@ private fun spread(facts: ResultHeroFacts, insights: ResultInsights, locale: Loc
 
 private fun rank(rank: ResultRank, playAgain: Boolean): HeroRank? = when (rank) {
     ResultRank.Hidden -> null
+    ResultRank.Loading -> HeroRank.Loading
     ResultRank.SignedOut -> HeroRank.SignIn(if (playAgain) HERO_SIGN_IN_PLAY_AGAIN_LINE else HERO_SIGN_IN_LINE)
     is ResultRank.Ranked -> HeroRank.Place(
         value = heroRankValue(rank.position, rank.count, rank.topPercent),

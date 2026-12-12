@@ -402,7 +402,7 @@ class ResultViewModelTest {
     /** The slot day's connections board as read from LinkedIn and held on the phone. */
     private fun cachedConnections(vararg ghosts: LinkedInGhost) = linkedInDays.emit(alpha, day, connections(*ghosts))
 
-    private fun connections(vararg ghosts: LinkedInGhost) = LinkedInDayData(
+    private fun connections(vararg ghosts: LinkedInGhost, pending: Boolean = false) = LinkedInDayData(
         link = LinkState.Connected("me"),
         delta = 0,
         boardInWindow = true,
@@ -411,6 +411,7 @@ class ResultViewModelTest {
         own = LinkedInOwnState.Unknown,
         ghosts = ghosts.toList(),
         boardFetchedAtMs = 1L,
+        boardPending = pending,
     )
 
     private fun playersAt(vararg seconds: Pair<String, Int>) =
@@ -456,6 +457,22 @@ class ResultViewModelTest {
         val rank = vm(identity = ME, linkedIn = true).heroObserved().heroRank.value
 
         assertEquals(ResultRank.Ranked(position = 2, count = 2, topPercent = 100), rank)
+    }
+
+    @Test
+    fun `the rank loads while the board read after a post is pending and takes the fresh board when it lands`() {
+        playersAt("a" to 30, ME.uid to 40, "b" to 50)
+        cachedConnections(ghost("Ada", 20))
+        val vm = vm(identity = ME, linkedIn = true).heroObserved()
+
+        linkedInDays.emit(alpha, day, connections(ghost("Ada", 20), pending = true))
+        assertEquals(ResultRank.Loading, vm.heroRank.value)
+
+        linkedInDays.emit(alpha, day, connections(ghost("Ada", 20), ghost("Bo", 35), pending = false))
+        assertEquals(
+            ResultRank.Ranked(position = 2, count = 3, topPercent = 67, withConnections = ResultRank.WithConnections(position = 4, count = 5)),
+            vm.heroRank.value,
+        )
     }
 
     @Test
