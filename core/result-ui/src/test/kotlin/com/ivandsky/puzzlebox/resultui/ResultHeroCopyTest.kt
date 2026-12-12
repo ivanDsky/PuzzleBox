@@ -518,6 +518,11 @@ class ResultHeroCopyTest {
     }
 
     @Test
+    fun `a rank that is loading keeps the row as a loading row`() {
+        assertEquals(HeroRank.Loading, model(facts(rank = ResultRank.Loading)).rank)
+    }
+
+    @Test
     fun `connections add their combined place under the unchanged PuzzleBox rank`() {
         val withConnections = ResultRank.Ranked(14, 212, 7, ResultRank.WithConnections(position = 3, count = 12))
 

@@ -149,7 +149,7 @@ private fun StreakBlock(streak: HeroStreak, accent: Color) {
 }
 
 
-/** The rank row: a bold place and its sub line, or the sign-in prompt with its button. No chevron: nothing opens from it. */
+/** The rank row: a bold place and its sub line, two skeleton lines while the place is loading, or the sign-in prompt with its button. No chevron: nothing opens from it. */
 @Composable
 private fun RankRow(rank: HeroRank, onSignIn: (() -> Unit)?, signInNote: String?, modifier: Modifier) {
     Row(
@@ -184,6 +184,16 @@ private fun RankRow(rank: HeroRank, onSignIn: (() -> Unit)?, signInNote: String?
                             modifier = Modifier.testTag("result.side.rank.connections"),
                         )
                     }
+                }
+            }
+            HeroRank.Loading -> {
+                val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = SKELETON_ALPHA)
+                Column(
+                    modifier = Modifier.weight(1f).padding(vertical = Spacing.sm).testTag("result.side.rank.loading"),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    SkeletonLine(widthFraction = 0.3f, height = 20.dp, color = fill)
+                    SkeletonLine(widthFraction = 0.55f, height = 12.dp, color = fill)
                 }
             }
             is HeroRank.SignIn -> {

@@ -247,6 +247,16 @@ class ResultSideCardTest {
     }
 
     @Test
+    fun `a loading rank shows the skeleton row and neither a place nor sign in`() {
+        setContent(heroSampleModel(rank = ResultRank.Loading))
+
+        composeRule.onNodeWithTag("result.side.rank").assertIsDisplayed()
+        composeRule.onNodeWithTag("result.side.rank.loading", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("result.side.rank.connections").assertDoesNotExist()
+        composeRule.onNodeWithTag("result.side.rank.signin").assertDoesNotExist()
+    }
+
+    @Test
     fun `connections show their combined place under the PuzzleBox rank`() {
         val model = heroSampleModel(
             rank = ResultRank.Ranked(position = 14, count = 212, topPercent = 7, withConnections = ResultRank.WithConnections(3, 12)),
