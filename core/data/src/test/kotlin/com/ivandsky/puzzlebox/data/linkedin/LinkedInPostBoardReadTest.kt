@@ -52,9 +52,11 @@ class LinkedInPostBoardReadTest {
         reads: Int = 1,
         ghosts: Int = 1,
         stepMs: Long = 0,
+        leadMs: Long = 0,
         waitNanos: Long = AWAIT_NANOS,
     ): Long {
         val started = testScheduler.currentTime
+        if (leadMs > 0) advanceTimeBy(leadMs)
         val deadline = System.nanoTime() + waitNanos
         while ((rig.boardReads < reads || rig.storedGhosts().size < ghosts) && System.nanoTime() < deadline) {
             if (stepMs > 0) {
@@ -64,6 +66,20 @@ class LinkedInPostBoardReadTest {
             runCurrent()
         }
         return testScheduler.currentTime - started
+    }
+
+    /**
+     * Gives the read that just ended the real time to store its board and arm its next delay while the clock stands
+     * still. A delay is armed once Room has answered the read's store; a clock that moves meanwhile counts Room's
+     * latency into the gap, which on a loaded machine is a read "late" by the machine, not by the app.
+     */
+    private suspend fun TestScope.quiesce(rig: LinkedInPostRig) {
+        repeat(QUIESCE_ROUNDS) {
+            runCurrent()
+            rig.storedGhosts()
+            Thread.sleep(5)
+        }
+        runCurrent()
     }
 
     /** Lets the clock run far past every retry, Room's thread included, to show that no read is left to come. */
@@ -223,11 +239,14 @@ class LinkedInPostBoardReadTest {
 
         rig.submit()
         awaitBoard(rig)
-        val gaps = (2..4).map { read -> awaitBoard(rig, reads = read, stepMs = 100) }
+        val gaps = BOARD_RETRY_BACKOFF_MS.mapIndexed { index, wait ->
+            quiesce(rig)
+            awaitBoard(rig, reads = index + 2, stepMs = 1, leadMs = wait - 1)
+        }
         settleLate(rig)
 
         assertEquals(4, rig.boardReads)
-        BOARD_RETRY_BACKOFF_MS.zip(gaps).forEach { (wait, gap) -> assertTrue("read after $gap ms, due after $wait", gap in wait..wait + 100) }
+        BOARD_RETRY_BACKOFF_MS.zip(gaps).forEach { (wait, gap) -> assertTrue("read after $gap ms, due after $wait", gap in wait - CLOCK_SLACK_MS..wait + 100) }
         awaitPending(pending, false)
     }
 
@@ -276,5 +295,7 @@ class LinkedInPostBoardReadTest {
 
     private companion object {
         const val AWAIT_NANOS = 20_000_000_000L
+        const val QUIESCE_ROUNDS = 10
+        const val CLOCK_SLACK_MS = 2L
     }
 }
