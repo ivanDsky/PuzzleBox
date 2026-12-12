@@ -7,11 +7,15 @@ import com.ivandsky.puzzlebox.game.BestScore
  * time) are placed together by [order]; the board, the day card and the result line all take their places from it, so
  * they cannot drift apart.
  *
- * Equal scores share a place and the next place skips past them. On a tie the row comes before the ghost, and equal
- * scores of one kind keep the order given. A hidden time is unranked (null place) and comes last, in the order given.
- * The slots are in that board order.
+ * Scores compare at LinkedIn's resolution of whole seconds ([atLinkedInResolution]), so a row and a ghost of the same
+ * second tie. Equal scores share a place and the next place skips past them. On a tie the row comes before the ghost,
+ * and equal scores of one kind keep the order given. A hidden time is unranked (null place) and comes last, in the
+ * order given. The slots are in that board order.
  */
-fun rankCombined(rows: List<BestScore>, ghosts: List<BestScore?>, order: Comparator<BestScore>): List<RankedSlot> {
+fun rankCombined(rows: List<BestScore>, ghosts: List<BestScore?>, order: Comparator<BestScore>): List<RankedSlot> =
+    rankSeconds(rows.map { it.atLinkedInResolution() }, ghosts.map { it?.atLinkedInResolution() }, order)
+
+private fun rankSeconds(rows: List<BestScore>, ghosts: List<BestScore?>, order: Comparator<BestScore>): List<RankedSlot> {
     val rowOrder = rows.indices.sortedWith { a, b -> order.compare(rows[a], rows[b]) }
     val timed = ghosts.mapIndexedNotNull { index, score -> score?.let { index to it } }.sortedWith { a, b -> order.compare(a.second, b.second) }
     val slots = ArrayList<RankedSlot>(rows.size + ghosts.size)

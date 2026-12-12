@@ -7,6 +7,7 @@ import com.ivandsky.puzzlebox.data.linkedin.LinkedInGhost
 import com.ivandsky.puzzlebox.domain.linkedin.LinkedInBoardView
 import com.ivandsky.puzzlebox.domain.linkedin.LinkedInDayView
 import com.ivandsky.puzzlebox.game.BestScore
+import com.ivandsky.puzzlebox.game.linkedin.atLinkedInResolution
 import com.ivandsky.puzzlebox.game.linkedin.linkKey
 import com.ivandsky.puzzlebox.game.linkedin.linkedInScore
 import com.ivandsky.puzzlebox.game.linkedin.linkedInTimeWins
@@ -52,21 +53,22 @@ fun List<BoardLoad.Loaded>.withConnectionsAsFriends(viewerUid: String?): List<Bo
  * One board's entries with a LinkedIn [day] merged in by the rule of the Day board (`linkedInTimeWins`): a connection
  * with a time is one more entry under its [connectionUid]; a hidden time takes no place and is not counted; a
  * connection named like an entry is that same player, so the entry takes the connection's time and the connection is
- * not added. The [viewer]'s own import replaces their time on their entry, and is their entry when they have none: a
- * day they played only on LinkedIn counts for them as a connection's does ([withOwnImport]). Entries come first, so on
- * a tie the PuzzleBox entry is listed before the connection. Internal: a board takes connections only as a step of
- * [friendBoard], after it is narrowed to the friends.
+ * not added. Every time is floored to whole seconds, LinkedIn's resolution, so a connection and a friend of the same
+ * second share a rank. The [viewer]'s own import replaces their time on their entry, and is their entry when they
+ * have none: a day they played only on LinkedIn counts for them as a connection's does ([withOwnImport]). Entries
+ * come first, so on a tie the PuzzleBox entry is listed before the connection. Internal: a board takes connections
+ * only as a step of [friendBoard], after it is narrowed to the friends.
  */
 internal fun BoardPage.withConnections(day: LinkedInDayView, viewer: Identity?): BoardPage {
     val board = withOwnImport(day, viewer)
     val wins = board.winsOf(day, viewer?.uid) ?: return board
     val ghosts = day.ghosts()
     val shown = board.entries.mapIndexed { index, entry ->
-        val score = wins.rowScores[index]
+        val score = wins.rowScores[index].atLinkedInResolution()
         entry.copy(timeMs = score.timeMs, hints = score.hints)
     }
     val added = ghosts.indices.mapNotNull { index ->
-        val score = ghosts[index].score()?.takeIf { wins.ghostKept[index] } ?: return@mapNotNull null
+        val score = ghosts[index].score()?.takeIf { wins.ghostKept[index] }?.atLinkedInResolution() ?: return@mapNotNull null
         // Never stored or posted: the entry exists only to be ranked, so it names no puzzle and no finish time.
         LeaderboardEntry(connectionUid(ghosts[index].memberRef), ghosts[index].name, puzzleRef = "", score.timeMs, score.hints, completedAtMs = 0L)
     }
