@@ -2,7 +2,11 @@ package com.ivandsky.puzzlebox.play.navigation
 
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -31,7 +35,10 @@ import com.ivandsky.puzzlebox.data.repository.SharedPuzzleRepository
 import com.ivandsky.puzzlebox.data.repository.UserPreferencesRepository
 import com.ivandsky.puzzlebox.data.visibility.HiddenPuzzles
 import com.ivandsky.puzzlebox.data.visibility.VisibilityRepository
+import com.ivandsky.puzzlebox.designsystem.AccentSlot
+import com.ivandsky.puzzlebox.designsystem.GameGlyphs
 import com.ivandsky.puzzlebox.designsystem.PuzzleBoxTheme
+import com.ivandsky.puzzlebox.designsystem.colors
 import com.ivandsky.puzzlebox.domain.ComputeStreak
 import com.ivandsky.puzzlebox.domain.GetNextRollover
 import com.ivandsky.puzzlebox.domain.GetPuzzleDay
@@ -46,6 +53,7 @@ import com.ivandsky.puzzlebox.game.CompletionRecord
 import com.ivandsky.puzzlebox.game.GameRegistry
 import com.ivandsky.puzzlebox.game.RecordStats
 import com.ivandsky.puzzlebox.game.today
+import com.ivandsky.puzzlebox.gameui.GameBrand
 import com.ivandsky.puzzlebox.gameui.GamePlayRegistry
 import com.ivandsky.puzzlebox.gameui.PlayLayout
 import com.ivandsky.puzzlebox.model.GameId
@@ -100,7 +108,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "mdpi")
 class ResultPickerRouteTest {
 
     @get:Rule
@@ -130,6 +138,9 @@ class ResultPickerRouteTest {
         stopKoin() // close() alone leaves the JVM-global context registered for later tests
     }
 
+    private val slots = mapOf(alpha to AccentSlot.Orange, beta to AccentSlot.Violet, gamma to AccentSlot.Teal)
+    private val accents = mutableMapOf<GameId, Color>()
+
     private fun showResult(vararg flags: ReleaseFlagKey) {
         stopKoin() // tests share the JVM-global Koin context
         koin = startGraph(FakeReleaseFlags(*flags))
@@ -140,6 +151,7 @@ class ResultPickerRouteTest {
         composeRule.waitForIdle()
         composeRule.setContent {
             PuzzleBoxTheme(darkTheme = false) {
+                slots.forEach { (id, slot) -> accents[id] = slot.colors().accent }
                 NavDisplay(
                     backStack = navigator.state.currentStack,
                     onBack = { navigator.pop() },
@@ -169,6 +181,22 @@ class ResultPickerRouteTest {
 
         assertEquals(listOf(RootKey, GameKey(gamma.value)), navigator.state.currentStack)
         composeRule.onNodeWithTag("fake.board").assertExists()
+    }
+
+    @Test
+    fun `each picker cell wears its own game's brand colour`() {
+        slots.forEach { (id, slot) -> fakes[id].brand = GameBrand(slot, GameGlyphs.Tango) }
+        showResult(PlayFlag.NextGamePicker)
+        val others = listOf(beta, gamma)
+        others.forEach { id ->
+            val tag = "result.picker.cell.${id.value}"
+            composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        }
+
+        others.forEach { id ->
+            val pixels = composeRule.onNodeWithTag("result.picker.cell.${id.value}").performScrollTo().captureToImage().toPixelMap()
+            assertEquals(id.value, accents.getValue(id).toArgb(), pixels[DISC_EDGE_X, pixels.height / 2].toArgb())
+        }
     }
 
     @Test
@@ -252,4 +280,8 @@ class ResultPickerRouteTest {
     }
 
     private data object RootKey : NavKey
+
+    private companion object {
+        const val DISC_EDGE_X = 13
+    }
 }

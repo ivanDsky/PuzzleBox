@@ -21,6 +21,7 @@ import com.ivandsky.puzzlebox.game.RecordStats
 import com.ivandsky.puzzlebox.game.ScoreModel
 import com.ivandsky.puzzlebox.game.SessionBlob
 import com.ivandsky.puzzlebox.gameui.Adopt
+import com.ivandsky.puzzlebox.gameui.GameBrand
 import com.ivandsky.puzzlebox.gameui.GamePlayController
 import com.ivandsky.puzzlebox.gameui.GamePlayRegistry
 import com.ivandsky.puzzlebox.gameui.GamePlayUi
@@ -49,6 +50,8 @@ import java.time.LocalDate
 class FakePlayUi(override val gameId: GameId) : GamePlayUi {
 
     val controllers = mutableListOf<FakeController>()
+
+    override var brand: GameBrand = GameBrand.Neutral
 
     /** None by default, like a game with no replay; a test sets one to show the replay section. */
     override var replayBoard: GameReplayBoard? = null

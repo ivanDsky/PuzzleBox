@@ -201,6 +201,20 @@ class ResultPickerActionsTest {
     }
 
     @Test
+    fun `at font scale 1_3 names wrap in full and a row's cells share a height`() {
+        show(fontScale = 1.3f)
+
+        mid.cells.forEach { item ->
+            val layout = layoutOf(item.name)
+            assertFalse(item.name, layout.didOverflowHeight)
+            assertEquals(item.name, item.name.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
+            assertFalse(item.name, (0 until layout.lineCount).any(layout::isLineEllipsized))
+        }
+        assertEquals(height(tango), height(sudoku))
+        assertEquals(height(strands), height(queens))
+    }
+
+    @Test
     fun `a cell tap picks that cell`() {
         show()
 
