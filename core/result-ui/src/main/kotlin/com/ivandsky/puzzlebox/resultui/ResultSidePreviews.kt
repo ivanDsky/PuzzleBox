@@ -103,6 +103,12 @@ internal fun ResultSideNoRankPreview() {
 
 @PuzzleBoxPreviews
 @Composable
+internal fun ResultSideLoadingRankPreview() {
+    SidePreview(heroSampleModel(rank = ResultRank.Loading))
+}
+
+@PuzzleBoxPreviews
+@Composable
 internal fun ResultSidePlayAgainPreview() {
     SidePreview(heroSampleModel(verdict = RecordVerdict.PlayAgain, playAgain = true))
 }
