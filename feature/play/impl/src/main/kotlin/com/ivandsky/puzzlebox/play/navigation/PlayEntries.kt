@@ -1,6 +1,5 @@
 package com.ivandsky.puzzlebox.play.navigation
 
-import androidx.compose.runtime.getValue
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.ivandsky.puzzlebox.gameui.PlayLayout

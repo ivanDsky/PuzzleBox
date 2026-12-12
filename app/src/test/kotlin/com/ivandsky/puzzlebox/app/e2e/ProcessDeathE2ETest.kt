@@ -128,14 +128,14 @@ class ProcessDeathE2ETest {
         }
 
     @Test
-    fun `N20 today's Result saved before process death opens the next game on Next`() = shellRobot(playHub) {
+    fun `N20 today's Result saved before process death opens another game's today from the picker`() = shellRobot(playHub, graph = countedGraph()) {
         solveThenDie(todaySlot)
         awaitTag(RESULT_SCREEN)
 
-        tap(NEXT)
+        tap(PICKER_TANGO)
 
         val next = state.currentStack.last()
-        assertTrue("Next opens another game's today: $state", next is GameKey && next.gameId != ZIP && next.day == null)
+        assertTrue("the picker opens another game's today: $state", next is GameKey && next.gameId != ZIP && next.day == null)
         assertState(stacks(tab = PlayKey, play = listOf(PlayKey, next)))
         assertRoute(GAME)
     }
@@ -253,6 +253,11 @@ class ProcessDeathE2ETest {
 
     private fun ZipPlayController.extend(cell: Cell) = onDragEvent(DragEvent.Extend(GridCell(cell.idx / 5, cell.idx % 5)))
 
+    /** Today's Zip is a numbered edition, so its solve is a counted result (the picker), not a practice one. */
+    private fun countedGraph() = E2eKoinGraph(E2E_TODAY).apply {
+        daily.setHistory(ZipDefinition.id, listOf(ZipPlayFixture.entry(E2E_TODAY)))
+    }
+
     /** [PAST_DAY] is a captured, cached day, so its History play-again has a board to open. */
     private fun playAgainGraph() = E2eKoinGraph(E2E_TODAY).apply {
         daily.setHistory(ZipDefinition.id, listOf(ZipPlayFixture.entry(E2E_TODAY), ZipPlayFixture.entry(PAST_DAY)))
@@ -281,7 +286,7 @@ class ProcessDeathE2ETest {
         const val RESULT = "route.result"
         const val PLAY_AGAIN = "result.playAgain"
         const val RESULT_SCREEN = "result.hero.screen"
-        const val NEXT = "result.next"
+        const val PICKER_TANGO = "result.picker.cell.tango"
         const val DONE = "result.done"
         const val ZIP = "zip"
         const val HOME_PLAY = "home.today_play"
