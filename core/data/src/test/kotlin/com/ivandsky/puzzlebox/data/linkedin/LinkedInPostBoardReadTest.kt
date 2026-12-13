@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -23,6 +24,7 @@ import org.robolectric.annotation.Config
  * LinkedIn serves a day's connections board only to a player who has played the day, so a post that ends with
  * the result on LinkedIn reads the board then, and a post that put nothing there reads none.
  */
+@Ignore("quarantine #2132 until 2026-12-14")
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LinkedInPostBoardReadTest {

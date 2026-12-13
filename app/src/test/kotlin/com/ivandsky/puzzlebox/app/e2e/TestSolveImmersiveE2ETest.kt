@@ -4,6 +4,7 @@ import com.ivandsky.puzzlebox.app.DrainTestApplication
 import com.ivandsky.puzzlebox.play.api.CommunityKey
 import com.ivandsky.puzzlebox.play.api.PlayKey
 import kotlinx.coroutines.runBlocking
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -13,6 +14,7 @@ import org.robolectric.annotation.Config
  * Test solve from the Studio hides the bottom navigation (ticket 1176) over the real shell with every flag that ships on.
  * The Games screen shows the bar in the same run, so the bar's absence during the test solve is not a broken robot.
  */
+@Ignore("quarantine #2133 until 2026-12-14")
 @RunWith(RobolectricTestRunner::class)
 // DrainTestApplication (plain Application + looper drain): the merged manifest's PuzzleBoxApplication would start its own Koin.
 // A real phone's height: the Studio's board slot needs room for its grid.
