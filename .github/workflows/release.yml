@@ -163,7 +163,6 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           ./gradlew :app:assembleRelease \
-            -PagentVersionCode=$((1000 + GITHUB_RUN_NUMBER)) \
             -Ppuzzlebox.signing.storeFile="$RUNNER_TEMP/release.jks" \
             -Ppuzzlebox.signing.storePassword="$RELEASE_STORE_PASSWORD" \
             -Ppuzzlebox.signing.keyAlias="$RELEASE_KEY_ALIAS" \
@@ -201,6 +200,27 @@ jobs:
             echo "v$version already released — bump versionName to publish." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The release must install as an upgrade (#2136): its versionCode, the committed Gradle fallback,
+      # has to exceed the latest published release's. The release commit raises the fallback to a
+      # build_identity.py allocate code, which is also above every check build in the build ledger.
+      - name: Check versionCode is above the latest release
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          aapt2="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)/aapt2"
+          code_of() { "$aapt2" dump badging "$1" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p"; }
+          code=$(code_of app/build/outputs/apk/release/app-release.apk)
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          if [ -z "$latest" ]; then echo "No earlier release; versionCode $code"; exit 0; fi
+          gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/latest"
+          previous=$(code_of "$(find "$RUNNER_TEMP/latest" -name '*.apk' | head -n 1)")
+          echo "versionCode $code; $latest has $previous"
+          if [ -z "$code" ] || [ -z "$previous" ] || [ "$code" -le "$previous" ]; then
+            echo "::error::versionCode '$code' must exceed $latest's '$previous'. Raise the versionCode fallback in app/build.gradle.kts to a build_identity.py allocate code in the release commit."
+            exit 1
           fi
 
       - name: Upload release APK
