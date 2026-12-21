@@ -27,7 +27,9 @@ import kotlinx.coroutines.flow.map
  * With [connections] (a day's LinkedIn view, read from the phone only) the rank also carries the player's place among
  * the PuzzleBox entries and the connections with a time, ranked by the game's own order. While that view says the
  * board read after the player's post is pending ([LinkedInDayView.boardPending], on either the view handed in or
- * the Friends setting's own read of the day) the rank is [ResultRank.Loading].
+ * the Friends setting's own read of the day) the rank is [ResultRank.Loading]. A board still loading is
+ * [ResultRank.Loading] too, so a screen can hold the place's spot until the board answers; an unavailable board, or one
+ * without the player, is [ResultRank.Hidden].
  *
  * With [friendDay] the rank follows the player's Friends/Global setting (F20): in Friends the position and count are
  * the player's place among their friends and connections, as the hub's Friends board has it ([FriendDay.standing]).
@@ -60,7 +62,11 @@ class ObserveResultRank(
         // ranks on its own collection of the day beside the caller's view, and the two emit out of order, so either one
         // pending loads the row and a place shows only once both have settled.
         if (view != null && (view.boardPending || friends?.connections?.boardPending == true)) return ResultRank.Loading
-        val entries = (signedIn.board as? TodayLeaderboard.Board.Loaded)?.snapshot?.entries ?: return ResultRank.Hidden
+        val entries = when (val board = signedIn.board) {
+            TodayLeaderboard.Board.Loading -> return ResultRank.Loading
+            TodayLeaderboard.Board.Unavailable -> return ResultRank.Hidden
+            is TodayLeaderboard.Board.Loaded -> board.snapshot.entries
+        }
         val uid = signedIn.identity.uid
         // In Friends the place already counts the connections, so there is no second place to carry.
         if (friends != null) return friends.standing(entries, signedIn.identity, order)?.let { ranked(it.place, it.count, null, amongFriends = true) } ?: ResultRank.Hidden

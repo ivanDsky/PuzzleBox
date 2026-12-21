@@ -52,10 +52,10 @@ class ReadWidgetScoreboard(
         )
     }
 
-    // The board's first value is Loading, which the rank shows as Hidden. Hidden is never final in time, so wait past it.
+    // The board's first value is Loading. Neither Loading nor Hidden is final in time, so wait past both.
     private suspend fun rankOf(game: GameId, day: LocalDate): WidgetRank {
         val result = attempt("rank of $game") {
-            withTimeoutOrNull(rankLimitMs) { rank(game, day).first { it !is ResultRank.Hidden } }
+            withTimeoutOrNull(rankLimitMs) { rank(game, day).first { it !is ResultRank.Hidden && it !is ResultRank.Loading } }
         }
         return when (result) {
             is ResultRank.Ranked -> WidgetRank.Ranked(result.position, result.count)
