@@ -155,7 +155,7 @@ class ObserveResultRankFriendsTest {
     fun `with no reader the rank stays the whole board's whatever the setting`() = runTest {
         befriend("b")
         rank(friendDay = null).test {
-            assertEquals(ResultRank.Hidden, awaitItem())
+            assertEquals(ResultRank.Loading, awaitItem())
             assertEquals(ResultRank.Ranked(position = 3, count = 4, topPercent = 75), awaitItem())
             expectNoEvents()
         }

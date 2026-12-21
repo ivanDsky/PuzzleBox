@@ -236,7 +236,10 @@ private fun HeroPill(text: String, brand: GameBrand, modifier: Modifier = Modifi
     }
 }
 
-/** One stat chip: its bold [ResultHeroChip.value] over its [ResultHeroChip.label], on the tonal surface. */
+/**
+ * One stat chip: its bold [ResultHeroChip.value] over its [ResultHeroChip.label], on the tonal surface; a
+ * [ResultHeroChip.loading] chip draws two skeleton lines in their place, as the side card's loading rank row does.
+ */
 @Composable
 private fun HeroChipTile(chip: ResultHeroChip, modifier: Modifier = Modifier) {
     val onClick = chip.onClick
@@ -250,6 +253,12 @@ private fun HeroChipTile(chip: ResultHeroChip, modifier: Modifier = Modifier) {
             .testTag(chip.tag),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
+        if (chip.loading) {
+            val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = SKELETON_ALPHA)
+            SkeletonLine(widthFraction = 0.5f, height = 24.dp, color = fill)
+            SkeletonLine(widthFraction = 0.7f, height = 12.dp, color = fill)
+            return@Column
+        }
         Text(
             text = chip.value,
             style = MaterialTheme.typography.titleLarge.tabular(),

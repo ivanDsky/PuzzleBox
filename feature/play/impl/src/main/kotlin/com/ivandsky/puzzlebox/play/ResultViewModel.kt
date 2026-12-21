@@ -220,11 +220,12 @@ class ResultViewModel internal constructor(
      * play again's rank is the player's counting solve of that day, not this play again's time, and stays
      * [ResultRank.Hidden] while the player is not on that day's board. With [linkedIn] on, the day's connections
      * already on the phone fold into it; the rank only observes the day. The Post to LinkedIn row is what asks
-     * LinkedIn about it (see [ResultPostButton]), and only when it would offer Post.
+     * LinkedIn about it (see [ResultPostButton]), and only when it would offer Post. It is [ResultRank.Loading] until
+     * the rank is read, so the hero's rank chip holds its place instead of showing the Today chip first (#2135).
      */
     val heroRank: StateFlow<ResultRank> =
         rank(slot.gameId, slot.day, connections = linkedIn?.observed(ObserveLinkedInDayView.Target(slot.gameId, slot.day)))
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ResultRank.Hidden)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ResultRank.Loading)
 
     private val post = ResultPostButton(viewModelScope, observePost, submitPost, linkedIn, slot.gameId, slot.day)
 

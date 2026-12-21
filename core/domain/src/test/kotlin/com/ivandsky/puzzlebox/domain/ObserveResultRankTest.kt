@@ -92,7 +92,7 @@ class ObserveResultRankTest {
             mapOf(board to listOf(entry("a", 30), entry("b", 40), entry("me", 50), entry("c", 60))),
         )
         rank(me, repo).test {
-            assertEquals(ResultRank.Hidden, awaitItem())
+            assertEquals(ResultRank.Loading, awaitItem())
             assertEquals(ResultRank.Ranked(position = 3, count = 4, topPercent = 75), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
@@ -110,8 +110,9 @@ class ObserveResultRankTest {
     }
 
     @Test
-    fun `loading and unavailable boards hide the row`() = runTest {
+    fun `a board still loading loads the row and an unavailable one hides it`() = runTest {
         rank(me, FakeLeaderboardRepository()).test {
+            assertEquals(ResultRank.Loading, awaitItem())
             assertEquals(ResultRank.Hidden, awaitItem())
             expectNoEvents()
         }
@@ -121,6 +122,7 @@ class ObserveResultRankTest {
     fun `an own entry not posted yet hides the row until it lands`() = runTest {
         val repo = FakeLeaderboardRepository(mapOf(board to listOf(entry("a", 30))))
         rank(me, repo).test {
+            assertEquals(ResultRank.Loading, awaitItem())
             assertEquals(ResultRank.Hidden, awaitItem())
             expectNoEvents()
             repo.setEntries(board, listOf(entry("a", 30), entry("me", 45)))
@@ -180,7 +182,7 @@ class ObserveResultRankTest {
             mapOf(board to listOf(entry("a", 30), entry("b", 50), entry("me", 50), entry("c", 60))),
         )
         rank(me, repo).test {
-            assertEquals(ResultRank.Hidden, awaitItem())
+            assertEquals(ResultRank.Loading, awaitItem())
             assertEquals(ResultRank.Ranked(position = 2, count = 4, topPercent = 50), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
