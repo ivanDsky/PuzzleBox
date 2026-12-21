@@ -18,8 +18,8 @@ android {
         // CI builds the GitHub release with this committed code. The release commit raises it to a code from
         // build_identity.py allocate, so a release installs over every check build (#2136), and check builds,
         // which allocate above the committed code, install over the release.
-        versionCode = providers.gradleProperty("agentVersionCode").orNull?.toInt() ?: 100
-        versionName = providers.gradleProperty("agentVersionName").orNull ?: "0.42.2"
+        versionCode = providers.gradleProperty("agentVersionCode").orNull?.toInt() ?: 2611
+        versionName = providers.gradleProperty("agentVersionName").orNull ?: "0.42.3"
         // Device tests run on a plain Application; each test starts its own E2eKoinGraph.
         testInstrumentationRunner = "com.ivandsky.puzzlebox.app.device.PuzzleBoxTestRunner"
     }
