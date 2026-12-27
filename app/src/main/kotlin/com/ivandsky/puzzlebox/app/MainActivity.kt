@@ -22,6 +22,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.ivandsky.puzzlebox.app.nav.FriendLink
 import com.ivandsky.puzzlebox.app.nav.SharedText
+import com.ivandsky.puzzlebox.app.shortcut.OpenLink
 import com.ivandsky.puzzlebox.app.shortcut.ShortcutIntents
 import com.ivandsky.puzzlebox.app.shortcut.ShortcutTarget
 import com.ivandsky.puzzlebox.data.repository.SharedTextStore
@@ -42,7 +43,8 @@ import org.koin.core.component.inject
  * whose Yours list imports it. A recreated activity restores its back stack and never re-reads the
  * intent that started it, so the friend's card is pushed and the text imported once.
  * A launcher shortcut takes the same two doors; [pendingShortcut] holds its target, saved across process death, until the
- * app has landed it. A task relaunched from Recents does not read it again.
+ * app has landed it. A tapped [OpenLink] (`/open/today`, `/open/<game>`) is read as the same target; a bare `/open` link
+ * only opens the app. A task relaunched from Recents does not read it again.
  */
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 class MainActivity : ComponentActivity(), KoinComponent {
@@ -180,7 +182,10 @@ private fun Intent.friendLinkUri(): String? = dataString?.takeIf { uri ->
 private fun Intent.sharedText(): String? =
     SharedText.of(action, type, getCharSequenceExtra(Intent.EXTRA_TEXT)).takeUnless { isRelaunchedFromHistory }
 
-private fun Intent.shortcutTarget(): ShortcutTarget? = ShortcutIntents.targetOf(this).takeUnless { isRelaunchedFromHistory }
+private fun Intent.shortcutTarget(): ShortcutTarget? =
+    (ShortcutIntents.targetOf(this) ?: openLinkTarget()).takeUnless { isRelaunchedFromHistory }
+
+private fun Intent.openLinkTarget(): ShortcutTarget? = if (action == Intent.ACTION_VIEW) OpenLink.targetOf(dataString) else null
 
 private fun ThemeMode.isDarkTheme(systemDark: Boolean): Boolean = when (this) {
     ThemeMode.SYSTEM -> systemDark

@@ -2,6 +2,7 @@ package com.ivandsky.puzzlebox.app.e2e
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -39,6 +40,7 @@ import com.ivandsky.puzzlebox.model.PuzzleKey
 import com.ivandsky.puzzlebox.play.PlaySessionStore
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -51,7 +53,8 @@ import org.robolectric.annotation.Config
 /**
  * A launcher shortcut's intent over the real activity: a game's shortcut lands on its board with the Games list beneath
  * it and Back walks Games, Today, out; Up next picks the unfinished game, else the first unsolved, else Today, as the
- * Today card does at the tap; an unknown game, or an intent relaunched from Recents, opens the app as usual.
+ * Today card does at the tap; an unknown game, or an intent relaunched from Recents, opens the app as usual. An `/open`
+ * link takes the same landings: `/open/<game>` a game's board, `/open/today` the Today tab, a bare `/open` the app.
  */
 @RunWith(RobolectricTestRunner::class)
 // DrainTestApplication (plain Application + looper drain): the merged manifest's PuzzleBoxApplication would start its own Koin.
@@ -181,6 +184,55 @@ class ShortcutLaunchE2ETest {
         assertRoute("route.home")
     }
 
+    @Test
+    fun `the manifest routes open links to the app`() {
+        fun handlers(uri: String) = context.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addCategory(Intent.CATEGORY_BROWSABLE), 0)
+            .map { it.activityInfo.name }
+
+        listOf(OPEN, "$OPEN/", "$OPEN/today", "$OPEN/zip").forEach { uri ->
+            assertEquals(uri, listOf(MainActivity::class.java.name), handlers(uri))
+        }
+        assertEquals(emptyList<String>(), handlers("${OPEN}er/zip"))
+    }
+
+    @Test
+    fun `an open link for a game lands on its board with the Games list beneath`() = launching(view("$OPEN/zip")) {
+        assertBoardOf(ZIP)
+
+        back()
+        assertRoute("route.library")
+        rule.onNodeWithTag("nav.tab.play").assertIsSelected()
+    }
+
+    // A new intent must equal the launch intent's URI: the scenario finds its activity by it at teardown.
+    @Test
+    fun `the today open link lands on the Today tab at its root while the app runs on Ranks`() =
+        launching(fromRecents(view("$OPEN/today"))) {
+            tap("nav.tab.ranks")
+            assertRoute("route.ranks")
+
+            newIntent(view("$OPEN/today"))
+
+            assertTodayRoot()
+        }
+
+    @Test
+    fun `a bare open link opens the app as usual`() = launching(view(OPEN)) {
+        assertRoute("route.home")
+
+        back()
+        assertTrue("Back leaves the app: nothing was stacked", rule.activity.isFinishing)
+    }
+
+    @Test
+    fun `an open link for a game this build lacks opens the app as usual`() = launching(view("$OPEN/gone")) {
+        assertRoute("route.home")
+
+        back()
+        assertTrue("Back leaves the app: nothing was stacked", rule.activity.isFinishing)
+    }
+
     private fun assertTodayRoot() {
         assertRoute("route.home")
         rule.onNodeWithTag("nav.tab.home").assertIsSelected()
@@ -253,6 +305,8 @@ class ShortcutLaunchE2ETest {
 
     private fun shortcut(game: GameId) = shortcut(ShortcutTarget.Game(game))
 
+    private fun view(uri: String) = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setClass(context, MainActivity::class.java)
+
     /** [tag] is the only `route.*` on screen once the transition settles. */
     private fun assertRoute(tag: String) {
         rule.waitUntil(TIMEOUT_MS) { routes() == listOf(tag) }
@@ -263,6 +317,7 @@ class ShortcutLaunchE2ETest {
 
     private companion object {
         val UP_NEXT = ShortcutTarget.UpNext
+        const val OPEN = "https://puzzlebox-f3356.web.app/open"
         val ZIP = ZipDefinition.id
         val TANGO = TangoDefinition.id
         val QUEENS = QueensDefinition.id
