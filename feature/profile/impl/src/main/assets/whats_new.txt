@@ -2,6 +2,9 @@
 # A release adds its entry at the top in the same commit as its version bump.
 # "## <version> <date>" starts a release; "- " starts a note; "#" lines are comments.
 
+## 0.42.4 2026-12-27
+- New links open PuzzleBox straight from a chat: one opens the app, one opens today's puzzles, and one per game opens that game's puzzle of the day.
+
 ## 0.42.3 2026-12-21
 - After a game, your leaderboard place no longer flashes a different number before the right one appears.
 - This update installs over test builds without uninstalling first.
