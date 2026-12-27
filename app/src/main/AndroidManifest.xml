@@ -50,6 +50,8 @@
                 <data android:host="puzzlebox-f3356.web.app" />
                 <data android:pathPrefix="/p/" />
                 <data android:pathPrefix="/m/" />
+                <data android:path="/open" />
+                <data android:pathPrefix="/open/" />
             </intent-filter>
             <!-- Plain-text shares (a puzzle's notation) reach MainActivity as an import. -->
             <intent-filter>

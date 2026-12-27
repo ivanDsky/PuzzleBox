@@ -534,6 +534,8 @@ any module but `:core:data` (and `:app` test configurations) → `:core:database
   `hosting-test/` its Node test (`code.test.mjs` over `share-code-vectors.json`). The daily link
   (`DailyLink` in `core:model`, the `FriendLink.Daily` it opens in `:app`) is served by `hosting/p/daily.html` + `daily.js`;
   `hosting-test/daily.test.mjs` (Node), `DailyLinkTest` and `DailyPageFilesTest` (JVM) share `daily-link-vectors.json`.
+  The open link (`/open`, `/open/today`, `/open/<game>`; `OpenLink` in `:app`, landed as a `ShortcutTarget`) falls back
+  to `hosting/open/index.html` without the app.
 - `PROFILE.md` — product frame, ranked care-axes, deploy targets, testing style.
 - `docs/puzzle-notation.md` — the `puzzlebox <game> v<n>` text format agents write (spec A23);
   every sample is pinned by `NotationDocTest` in `:tools:puzzle-cli`.
